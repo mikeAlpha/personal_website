@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graphics &amp; ADAS Engineer | Floating Islands Portfolio</title>
+  <link rel="stylesheet" href="./style.css" />
+
+  <!-- Three.js & OrbitControls via modern ES module import maps -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- UI Overlay -->
+  <div id="ui-container">
+    <!-- Top Header & Navigation -->
+    <header class="glass-panel warm-glass">
+      <div class="profile-info">
+        <div class="sun-indicator"></div>
+        <div>
+          <h1>Graphics &amp; ADAS Engineer</h1>
+          <p class="subtitle">OpenGL &bull; Unity &bull; Unreal Engine &bull; Game Architecture</p>
+        </div>
+      </div>
+
+      <!-- Island Navigation Tabs -->
+      <nav class="nav-tabs">
+        <button class="nav-tab" data-index="0">🚗 ADAS &amp; OpenGL</button>
+        <button class="nav-tab" data-index="1">⚡ Unreal &amp; Shaders</button>
+        <button class="nav-tab" data-index="2">🎮 Unity Systems</button>
+        <button class="nav-tab" data-index="3">⚙️ Graphics Core</button>
+      </nav>
+    </header>
+
+    <!-- Top-Right Performance & ADAS Telemetry HUD (HIDDEN BY DEFAULT, SHOWN WHEN ADAS IS ENABLED) -->
+    <aside id="telemetry-panel" class="telemetry-panel glass-panel warm-glass hidden">
+      <div class="telemetry-header">
+        <span>ADAS TELEMETRY</span>
+        <span class="view-tag" id="view-mode-tag">LIVE SOC</span>
+      </div>
+      <div class="telemetry-row">
+        <span>Framerate</span>
+        <strong id="stat-fps">60 FPS</strong>
+      </div>
+      <div class="telemetry-row">
+        <span>Draw Calls</span>
+        <strong id="stat-drawcalls">--</strong>
+      </div>
+      <div class="telemetry-row">
+        <span>Triangles</span>
+        <strong id="stat-triangles">--</strong>
+      </div>
+      <div class="telemetry-divider"></div>
+      <div class="telemetry-row">
+        <span>Steering (SAS)</span>
+        <strong id="stat-steering-hud" class="highlight-text">0.0°</strong>
+      </div>
+      <div class="telemetry-row">
+        <span>Safety Bubble</span>
+        <strong id="stat-bubble-status" class="status-safe">CLEAR</strong>
+      </div>
+    </aside>
+
+    <!-- DYNAMIC WORLD POPUP MENU (HIDDEN INITIALLY, ONLY APPEARS ONCE AN ISLAND IS CLICKED) -->
+    <div id="world-popup-menu" class="world-popup glass-panel warm-glass hidden">
+      <div class="world-popup-header">
+        <div class="world-badge-group">
+          <div class="world-icon" id="world-icon">🚗</div>
+          <div>
+            <div class="world-tag-row">
+              <span class="world-index-badge" id="world-number">WORLD 1 / 4</span>
+              <span class="badge" id="world-tech-badge">Live Math</span>
+            </div>
+            <h2 id="world-name">ADAS Simulation World</h2>
+            <span class="world-subtitle" id="world-domain">Automotive OpenGL ES / C++</span>
+          </div>
+        </div>
+        <div class="world-header-actions">
+          <button id="btn-back-overview" class="popup-back-btn" title="Back to All Islands (Overview)">
+            <span>&#9664;</span> Overview
+          </button>
+          <button id="btn-popup-close" class="popup-icon-btn close-btn" title="Close Menu">&times;</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Dynamic World Interactive Content -->
+      <div class="world-popup-body" id="world-dynamic-content">
+        <!-- Content will be injected dynamically by main.js once an island is clicked -->
+      </div>
+
+      <!-- World Navigation Footer -->
+      <div class="world-popup-footer">
+        <button id="btn-world-prev" class="popup-nav-btn" title="Jump to Previous World">
+          &#9664; Prev World
+        </button>
+        <button id="btn-world-case-study" class="popup-cta-btn">
+          Explore Case Study 📖
+        </button>
+        <button id="btn-world-next" class="popup-nav-btn" title="Jump to Next World">
+          Next World &#9654;
+        </button>
+      </div>
+    </div>
+
+    <!-- Overview Banner Prompt (Visible in Overview mode) -->
+    <div id="overview-prompt" class="overview-banner glass-panel warm-glass">
+      <span class="sparkle">✨</span>
+      <span><b>Click any floating island</b> to dive inside that world &amp; explore its interactive systems</span>
+    </div>
+
+    <!-- Bottom Island Carousel & Navigation Bar -->
+    <footer class="footer-navigation">
+      <div class="carousel-bar glass-panel warm-glass">
+        <button id="btn-prev-island" class="nav-arrow" title="Previous Island (Scroll Up)">
+          &#9664; Prev Island
+        </button>
+
+        <div class="island-pills">
+          <button class="island-pill" data-index="0" title="ADAS &amp; OpenGL">
+            <span class="pill-dot"></span> 1. ADAS &amp; OpenGL
+          </button>
+          <button class="island-pill" data-index="1" title="Unreal Engine">
+            <span class="pill-dot"></span> 2. Unreal Engine
+          </button>
+          <button class="island-pill" data-index="2" title="Unity Systems">
+            <span class="pill-dot"></span> 3. Unity Systems
+          </button>
+          <button class="island-pill" data-index="3" title="Graphics Core">
+            <span class="pill-dot"></span> 4. Graphics Core
+          </button>
+        </div>
+
+        <button id="btn-next-island" class="nav-arrow" title="Next Island (Scroll Down)">
+          Next Island &#9654;
+        </button>
+      </div>
+
+      <div class="interaction-hint">
+        <span>🏝️ <b>Click Any Island in 3D:</b> Dive into World &bull; <b>Mouse Wheel:</b> Cycle Worlds &bull; <b>Drag:</b> Orbit</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Detailed Experience & Case Studies Slide-Out Drawer -->
+  <div id="experience-drawer" class="drawer">
+    <div class="drawer-backdrop" id="drawer-backdrop"></div>
+    <div class="drawer-content glass-panel warm-glass">
+      <button id="drawer-close" class="drawer-close-btn">&times;</button>
+      <div id="drawer-body">
+        <!-- Injected dynamically based on selected island -->
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
