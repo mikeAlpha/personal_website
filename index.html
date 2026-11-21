@@ -3,10 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Graphics &amp; ADAS Engineer | Floating Islands Portfolio</title>
+  <title>Arka Deb | Graphics &amp; ADAS Engineer</title>
   <link rel="stylesheet" href="./style.css" />
-
-  <!-- Three.js & OrbitControls via modern ES module import maps -->
   <script type="importmap">
     {
       "imports": {
@@ -17,60 +15,125 @@
   </script>
 </head>
 <body>
-  <!-- 3D WebGL Canvas -->
+
+  <!-- 3D WebGL Canvas (always rendered beneath all pages) -->
   <canvas id="webgl-canvas"></canvas>
 
-  <!-- UI Overlay -->
-  <div id="ui-container">
-    <!-- Top Header & Navigation -->
-    <header class="glass-panel warm-glass">
-      <div class="profile-info">
+  <!-- ============================================================
+       HOME PAGE  (shown by default, hidden when entering portfolio)
+       ============================================================ -->
+  <div id="page-home">
+
+    <!-- Top-left wordmark -->
+    <div class="home-wordmark">ARKA DEB</div>
+
+    <!-- Top-right nav -->
+    <nav class="home-nav">
+      <button class="home-nav-link active" data-page="home">Home</button>
+      <button class="home-nav-link" data-page="portfolio">Portfolio</button>
+      <button class="home-nav-link" data-page="blog">Blog</button>
+    </nav>
+
+    <!-- Bottom-left hero text (Jay Ransijn style) -->
+    <div class="home-hero-text">
+      <h1 class="home-headline">
+        I write shaders,<br>
+        build engines and<br>
+        render the future.
+      </h1>
+      <p class="home-sub">
+        Graphics &amp; ADAS engineer at Valeo. OpenGL / C++ / GLSL / Unity.<br>
+        Real-time automotive rendering, WebGL, and scalable game systems.
+      </p>
+      <div class="home-pills">
+        <a href="https://www.linkedin.com/in/arkadeb/" target="_blank" rel="noopener" class="home-pill">LinkedIn</a>
+        <a href="https://github.com/mikeAlpha" target="_blank" rel="noopener" class="home-pill">GitHub</a>
+        <a href="mailto:codetilltheend@gmail.com" class="home-pill">Email</a>
+      </div>
+    </div>
+
+    <!-- Right-side portfolio entry button (circle, like the reference) -->
+    <button id="btn-enter-portfolio" class="home-enter-btn" title="Enter 3D Portfolio">
+      <span class="home-enter-arrow">▶</span>
+    </button>
+
+  </div>
+
+  <!-- ============================================================
+       BLOG PAGE (Coming Soon overlay)
+       ============================================================ -->
+  <div id="page-blog" class="page-hidden">
+
+    <div class="home-wordmark">ARKA DEB</div>
+
+    <nav class="home-nav">
+      <button class="home-nav-link" data-page="home">Home</button>
+      <button class="home-nav-link" data-page="portfolio">Portfolio</button>
+      <button class="home-nav-link active" data-page="blog">Blog</button>
+    </nav>
+
+    <div class="home-hero-text">
+      <p class="blog-soon-label">COMING SOON</p>
+      <h1 class="home-headline">
+        Graphics Engineering<br>
+        Deep Dives.
+      </h1>
+      <p class="home-sub">
+        Production breakdowns on automotive safety splines, point-cache<br>
+        garment shaders, mobile cloud ray marching, and engine memory systems.
+      </p>
+      <div class="home-pills">
+        <button class="home-pill" data-page="home">← Home</button>
+        <button class="home-pill" data-page="portfolio">3D Portfolio →</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============================================================
+       PORTFOLIO OVERLAY  (floats above the 3D canvas)
+       ============================================================ -->
+  <div id="page-portfolio" class="page-hidden">
+
+    <!-- Minimal top bar -->
+    <header id="portfolio-header" class="portfolio-header glass-panel warm-glass">
+      <div class="ph-left">
         <div class="sun-indicator"></div>
-        <div>
-          <h1>Graphics &amp; ADAS Engineer</h1>
-          <p class="subtitle">OpenGL &bull; Unity &bull; Unreal Engine &bull; Game Architecture</p>
-        </div>
+        <span class="ph-name">Arka Deb</span>
+        <span class="ph-role">Graphics &amp; ADAS Engineer</span>
       </div>
 
-      <!-- Island Navigation Tabs -->
-      <nav class="nav-tabs">
-        <button class="nav-tab" data-index="0">🚗 ADAS &amp; OpenGL</button>
-        <button class="nav-tab" data-index="1">⚡ Unreal &amp; Shaders</button>
-        <button class="nav-tab" data-index="2">🎮 Unity Systems</button>
-        <button class="nav-tab" data-index="3">⚙️ Graphics Core</button>
+      <nav class="ph-tabs" id="island-tabs-bar">
+        <button class="nav-tab" data-index="0">🚗 ADAS</button>
+        <button class="nav-tab" data-index="1">⚡ Shaders</button>
+        <button class="nav-tab" data-index="2">🎮 Engine</button>
+        <button class="nav-tab" data-index="3">⚙️ Math</button>
       </nav>
+
+      <div class="ph-right">
+        <nav class="ph-page-nav">
+          <button class="ph-nav-link" data-page="home">Home</button>
+          <button class="ph-nav-link active" data-page="portfolio">Portfolio</button>
+          <button class="ph-nav-link" data-page="blog">Blog</button>
+        </nav>
+      </div>
     </header>
 
-    <!-- Top-Right Performance & ADAS Telemetry HUD (HIDDEN BY DEFAULT, SHOWN WHEN ADAS IS ENABLED) -->
+    <!-- Telemetry HUD (ADAS only) -->
     <aside id="telemetry-panel" class="telemetry-panel glass-panel warm-glass hidden">
       <div class="telemetry-header">
-        <span>ADAS TELEMETRY</span>
-        <span class="view-tag" id="view-mode-tag">LIVE SOC</span>
+        <span>VALEO ADAS TELEMETRY</span>
+        <span class="view-tag">EMBEDDED SOC</span>
       </div>
-      <div class="telemetry-row">
-        <span>Framerate</span>
-        <strong id="stat-fps">60 FPS</strong>
-      </div>
-      <div class="telemetry-row">
-        <span>Draw Calls</span>
-        <strong id="stat-drawcalls">--</strong>
-      </div>
-      <div class="telemetry-row">
-        <span>Triangles</span>
-        <strong id="stat-triangles">--</strong>
-      </div>
+      <div class="telemetry-row"><span>Target FPS</span><strong id="stat-fps">60 FPS</strong></div>
+      <div class="telemetry-row"><span>Draw Calls</span><strong id="stat-drawcalls">--</strong></div>
+      <div class="telemetry-row"><span>Triangles</span><strong id="stat-triangles">--</strong></div>
       <div class="telemetry-divider"></div>
-      <div class="telemetry-row">
-        <span>Steering (SAS)</span>
-        <strong id="stat-steering-hud" class="highlight-text">0.0°</strong>
-      </div>
-      <div class="telemetry-row">
-        <span>Safety Bubble</span>
-        <strong id="stat-bubble-status" class="status-safe">CLEAR</strong>
-      </div>
+      <div class="telemetry-row"><span>Steering (SAS)</span><strong id="stat-steering-hud" class="highlight-text">0.0°</strong></div>
+      <div class="telemetry-row"><span>Safety Bubble</span><strong id="stat-bubble-status" class="status-safe">CLEAR</strong></div>
     </aside>
 
-    <!-- DYNAMIC WORLD POPUP MENU (HIDDEN INITIALLY, ONLY APPEARS ONCE AN ISLAND IS CLICKED) -->
+    <!-- World popup menu -->
     <div id="world-popup-menu" class="world-popup glass-panel warm-glass hidden">
       <div class="world-popup-header">
         <div class="world-badge-group">
@@ -78,86 +141,56 @@
           <div>
             <div class="world-tag-row">
               <span class="world-index-badge" id="world-number">WORLD 1 / 4</span>
-              <span class="badge" id="world-tech-badge">Live Math</span>
+              <span class="badge" id="world-tech-badge">Valeo ADAS</span>
             </div>
-            <h2 id="world-name">ADAS Simulation World</h2>
+            <h2 id="world-name">Valeo ADAS Graphics World</h2>
             <span class="world-subtitle" id="world-domain">Automotive OpenGL ES / C++</span>
           </div>
         </div>
         <div class="world-header-actions">
-          <button id="btn-back-overview" class="popup-back-btn" title="Back to All Islands (Overview)">
-            <span>&#9664;</span> Overview
-          </button>
-          <button id="btn-popup-close" class="popup-icon-btn close-btn" title="Close Menu">&times;</button>
+          <button id="btn-back-overview" class="popup-back-btn">&#9664; Overview</button>
+          <button id="btn-popup-close" class="popup-icon-btn close-btn">&times;</button>
         </div>
       </div>
-
-      <!-- Scrollable Dynamic World Interactive Content -->
-      <div class="world-popup-body" id="world-dynamic-content">
-        <!-- Content will be injected dynamically by main.js once an island is clicked -->
-      </div>
-
-      <!-- World Navigation Footer -->
+      <div class="world-popup-body" id="world-dynamic-content"></div>
       <div class="world-popup-footer">
-        <button id="btn-world-prev" class="popup-nav-btn" title="Jump to Previous World">
-          &#9664; Prev World
-        </button>
-        <button id="btn-world-case-study" class="popup-cta-btn">
-          Explore Case Study 📖
-        </button>
-        <button id="btn-world-next" class="popup-nav-btn" title="Jump to Next World">
-          Next World &#9654;
-        </button>
+        <button id="btn-world-prev" class="popup-nav-btn">&#9664; Prev</button>
+        <button id="btn-world-case-study" class="popup-cta-btn">Explore Case Study 📖</button>
+        <button id="btn-world-next" class="popup-nav-btn">Next &#9654;</button>
       </div>
     </div>
 
-    <!-- Overview Banner Prompt (Visible in Overview mode) -->
-    <div id="overview-prompt" class="overview-banner glass-panel warm-glass">
+    <!-- Overview hint -->
+    <div id="overview-prompt" class="overview-banner glass-panel warm-glass hidden">
       <span class="sparkle">✨</span>
-      <span><b>Click any floating island</b> to dive inside that world &amp; explore its interactive systems</span>
+      <span><b>Click any floating island</b> to dive into Arka's graphics engineering worlds</span>
     </div>
 
-    <!-- Bottom Island Carousel & Navigation Bar -->
-    <footer class="footer-navigation">
+    <!-- Bottom nav bar -->
+    <footer class="footer-navigation" id="portfolio-footer">
       <div class="carousel-bar glass-panel warm-glass">
-        <button id="btn-prev-island" class="nav-arrow" title="Previous Island (Scroll Up)">
-          &#9664; Prev Island
-        </button>
-
+        <button id="btn-prev-island" class="nav-arrow">&#9664; Prev</button>
         <div class="island-pills">
-          <button class="island-pill" data-index="0" title="ADAS &amp; OpenGL">
-            <span class="pill-dot"></span> 1. ADAS &amp; OpenGL
-          </button>
-          <button class="island-pill" data-index="1" title="Unreal Engine">
-            <span class="pill-dot"></span> 2. Unreal Engine
-          </button>
-          <button class="island-pill" data-index="2" title="Unity Systems">
-            <span class="pill-dot"></span> 3. Unity Systems
-          </button>
-          <button class="island-pill" data-index="3" title="Graphics Core">
-            <span class="pill-dot"></span> 4. Graphics Core
-          </button>
+          <button class="island-pill" data-index="0"><span class="pill-dot"></span>ADAS @ Valeo</button>
+          <button class="island-pill" data-index="1"><span class="pill-dot"></span>Shaders &amp; WebGL</button>
+          <button class="island-pill" data-index="2"><span class="pill-dot"></span>Engine &amp; MMO</button>
+          <button class="island-pill" data-index="3"><span class="pill-dot"></span>3D Math</button>
         </div>
-
-        <button id="btn-next-island" class="nav-arrow" title="Next Island (Scroll Down)">
-          Next Island &#9654;
-        </button>
+        <button id="btn-next-island" class="nav-arrow">Next &#9654;</button>
       </div>
-
       <div class="interaction-hint">
-        <span>🏝️ <b>Click Any Island in 3D:</b> Dive into World &bull; <b>Mouse Wheel:</b> Cycle Worlds &bull; <b>Drag:</b> Orbit</span>
+        🏝️ <b>Click Island:</b> Dive into World &bull; <b>Scroll:</b> Cycle &bull; <b>Drag:</b> Orbit
       </div>
     </footer>
+
   </div>
 
-  <!-- Detailed Experience & Case Studies Slide-Out Drawer -->
+  <!-- Case Study drawer (shared) -->
   <div id="experience-drawer" class="drawer">
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
     <div class="drawer-content glass-panel warm-glass">
       <button id="drawer-close" class="drawer-close-btn">&times;</button>
-      <div id="drawer-body">
-        <!-- Injected dynamically based on selected island -->
-      </div>
+      <div id="drawer-body"></div>
     </div>
   </div>
 

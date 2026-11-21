@@ -3,13 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /**
  * ====================================================================
- * WARM ISOMETRIC FLOATING ISLANDS PORTFOLIO
+ * WARM ISOMETRIC FLOATING ISLANDS PORTFOLIO (HIGH PERFORMANCE OPTIMIZED)
  * Dedicated to Graphics Engineering: ADAS OpenGL, Unreal, Unity & Math.
- * - Starts in Archipelago Overview Mode (Menus are HIDDEN by default)
- * - Click Any Island -> Dives inside that island & pops up its dedicated menu
- * - Telemetry Panel appears dynamically when ADAS is active/enabled
- * - Real-Time ADAS Rubber-Band Elastic Spline Obstacle Detection
- * - Real-Time ADAS Dynamic Steering Guidelines (Bicycle Model)
+ * - 0 GC Allocation in Render Loop (Pre-allocated buffers & vectors)
+ * - Shared Materials & Geometries across all Islands & Props
+ * - Throttled Raycasting on Pointer Move
+ * - Overview-First Model: Menus & Telemetry hidden until activated
  * ====================================================================
  */
 
@@ -22,8 +21,8 @@ scene.background = new THREE.Color(skyColor);
 scene.fog = new THREE.FogExp2(skyColor, 0.012);
 
 // Dynamic Frustum for Orthographic Camera
-const overviewFrustum = 32.0; // Wide view showing the whole archipelago
-const worldFrustum = 17.0;    // Close-up view inside a single island
+const overviewFrustum = 32.0;
+const worldFrustum = 17.0;
 let currentFrustum = overviewFrustum;
 let targetFrustum = overviewFrustum;
 let isOverviewMode = true;
@@ -38,18 +37,18 @@ const camera = new THREE.OrthographicCamera(
    500
 );
 
-// Isometric offset from target
 const isoOffset = new THREE.Vector3(26, 30, 26);
 const overviewOffset = new THREE.Vector3(32, 38, 32);
 
-// Start camera in Overview Mode
 camera.position.set(overviewOffset.x, overviewOffset.y, overviewOffset.z);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
-  powerPreference: 'high-performance'
+  powerPreference: 'high-performance',
+  stencil: false,
+  depth: true
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -74,10 +73,10 @@ sunLight.shadow.mapSize.width = 2048;
 sunLight.shadow.mapSize.height = 2048;
 sunLight.shadow.camera.near = 5;
 sunLight.shadow.camera.far = 120;
-sunLight.shadow.camera.left = -32;
-sunLight.shadow.camera.right = 32;
-sunLight.shadow.camera.top = 32;
-sunLight.shadow.camera.bottom = -32;
+sunLight.shadow.camera.left = -28;
+sunLight.shadow.camera.right = 28;
+sunLight.shadow.camera.top = 28;
+sunLight.shadow.camera.bottom = -28;
 sunLight.shadow.bias = -0.0004;
 scene.add(sunLight);
 
@@ -87,7 +86,39 @@ scene.add(ambientLight);
 const hemiLight = new THREE.HemisphereLight(0xd4f0f0, 0x6e885d, 0.65);
 scene.add(hemiLight);
 
-// --- 3. REUSABLE FLOATING ISLAND GENERATOR ---
+// --- 3. OPTIMIZED SHARED MATERIALS & GEOMETRIES (BATCH REUSE) ---
+const sharedMaterials = {
+  grass: new THREE.MeshStandardMaterial({ color: 0x6da34d, flatShading: true, roughness: 0.8 }),
+  soil: new THREE.MeshStandardMaterial({ color: 0x785338, flatShading: true, roughness: 0.95 }),
+  rock: new THREE.MeshStandardMaterial({ color: 0x384252, flatShading: true, roughness: 0.9 }),
+  water: new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.85 }),
+  foam: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+  pineTrunk: new THREE.MeshStandardMaterial({ color: 0x5a3e28, flatShading: true }),
+  pineLeaves: new THREE.MeshStandardMaterial({ color: 0x315c38, flatShading: true, roughness: 0.8 }),
+  cottageWall: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, flatShading: true }),
+  cottageRoof: new THREE.MeshStandardMaterial({ color: 0xba5338, flatShading: true }),
+  cottageChimney: new THREE.MeshStandardMaterial({ color: 0x64748b, flatShading: true }),
+  cottageDoor: new THREE.MeshStandardMaterial({ color: 0x7c4e2d }),
+  cloud: new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.9, transparent: true, opacity: 0.9 })
+};
+
+const sharedGeometries = {
+  pineTrunk: new THREE.CylinderGeometry(0.1, 0.15, 0.7, 5),
+  pineTier1: new THREE.ConeGeometry(0.8, 1.0, 5),
+  pineTier2: new THREE.ConeGeometry(0.6, 0.8, 5),
+  cottageBody: new THREE.BoxGeometry(1.6, 1.0, 1.2),
+  cottageRoof: (() => {
+    const g = new THREE.ConeGeometry(1.3, 0.8, 4);
+    g.rotateY(Math.PI / 4);
+    return g;
+  })(),
+  cottageChimney: new THREE.BoxGeometry(0.25, 0.6, 0.25),
+  cottageDoor: new THREE.BoxGeometry(0.3, 0.5, 0.05),
+  cloudPuff1: new THREE.DodecahedronGeometry(1.0, 0),
+  cloudPuff2: new THREE.DodecahedronGeometry(0.75, 0),
+  cloudPuff3: new THREE.DodecahedronGeometry(0.7, 0)
+};
+
 const clickableIslands = [];
 const islandBeacons = [];
 const waterfalls = [];
@@ -109,24 +140,14 @@ function createFloatingIslandBase(radius = 5.2, depth = 4.2, hasWaterfall = true
   }
   grassGeo.computeVertexNormals();
 
-  const grassMat = new THREE.MeshStandardMaterial({
-    color: 0x6da34d,
-    flatShading: true,
-    roughness: 0.8
-  });
-  const grassMesh = new THREE.Mesh(grassGeo, grassMat);
+  const grassMesh = new THREE.Mesh(grassGeo, sharedMaterials.grass);
   grassMesh.position.y = 0;
   grassMesh.receiveShadow = true;
   group.add(grassMesh);
 
   // 2. Earthy Soil Rim
   const soilGeo = new THREE.CylinderGeometry(radius * 0.97, radius * 0.9, 0.45, 14);
-  const soilMat = new THREE.MeshStandardMaterial({
-    color: 0x785338,
-    flatShading: true,
-    roughness: 0.95
-  });
-  const soilMesh = new THREE.Mesh(soilGeo, soilMat);
+  const soilMesh = new THREE.Mesh(soilGeo, sharedMaterials.soil);
   soilMesh.position.y = -0.45;
   soilMesh.receiveShadow = true;
   group.add(soilMesh);
@@ -144,12 +165,7 @@ function createFloatingIslandBase(radius = 5.2, depth = 4.2, hasWaterfall = true
   }
   rockGeo.computeVertexNormals();
 
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: 0x384252,
-    flatShading: true,
-    roughness: 0.9
-  });
-  const rockMesh = new THREE.Mesh(rockGeo, rockMat);
+  const rockMesh = new THREE.Mesh(rockGeo, sharedMaterials.rock);
   rockMesh.position.y = -0.7 - depth / 2;
   rockMesh.castShadow = true;
   rockMesh.receiveShadow = true;
@@ -157,16 +173,8 @@ function createFloatingIslandBase(radius = 5.2, depth = 4.2, hasWaterfall = true
 
   // 4. Cascading Waterfall
   if (hasWaterfall) {
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      roughness: 0.1,
-      metalness: 0.6,
-      transparent: true,
-      opacity: 0.85
-    });
-
     const wfGeo = new THREE.PlaneGeometry(1.2, depth + 1.2, 4, 8);
-    const wfMesh = new THREE.Mesh(wfGeo, waterMat);
+    const wfMesh = new THREE.Mesh(wfGeo, sharedMaterials.water);
     wfMesh.position.set(radius * 0.88, -(depth / 2) - 0.2, 0);
     wfMesh.rotation.y = Math.PI / 2;
     group.add(wfMesh);
@@ -174,13 +182,7 @@ function createFloatingIslandBase(radius = 5.2, depth = 4.2, hasWaterfall = true
 
     const foamGeo = new THREE.RingGeometry(0.3, 1.0, 8);
     foamGeo.rotateX(-Math.PI / 2);
-    const foamMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide
-    });
-    const foam = new THREE.Mesh(foamGeo, foamMat);
+    const foam = new THREE.Mesh(foamGeo, sharedMaterials.foam);
     foam.position.set(radius * 0.88, -depth - 0.6, 0);
     group.add(foam);
   }
@@ -188,23 +190,21 @@ function createFloatingIslandBase(radius = 5.2, depth = 4.2, hasWaterfall = true
   return group;
 }
 
-// Low-poly Pine Tree
+// Low-poly Pine Tree (Zero allocation: Reuses shared geometries & materials)
 function createPineTree(scale = 1.0) {
   const tree = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3e28, flatShading: true });
-  const leavesMat = new THREE.MeshStandardMaterial({ color: 0x315c38, flatShading: true, roughness: 0.8 });
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.7, 5), trunkMat);
+  const trunk = new THREE.Mesh(sharedGeometries.pineTrunk, sharedMaterials.pineTrunk);
   trunk.position.y = 0.35;
   trunk.castShadow = true;
   tree.add(trunk);
 
-  const t1 = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.0, 5), leavesMat);
+  const t1 = new THREE.Mesh(sharedGeometries.pineTier1, sharedMaterials.pineLeaves);
   t1.position.y = 1.0;
   t1.castShadow = true;
   tree.add(t1);
 
-  const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.8, 5), leavesMat);
+  const t2 = new THREE.Mesh(sharedGeometries.pineTier2, sharedMaterials.pineLeaves);
   t2.position.y = 1.5;
   t2.castShadow = true;
   tree.add(t2);
@@ -213,31 +213,26 @@ function createPineTree(scale = 1.0) {
   return tree;
 }
 
-// Low-poly Cottage
+// Low-poly Cottage (Zero allocation: Reuses shared geometries & materials)
 function createCottage() {
   const cottage = new THREE.Group();
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, flatShading: true });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.2), wallMat);
+
+  const body = new THREE.Mesh(sharedGeometries.cottageBody, sharedMaterials.cottageWall);
   body.position.y = 0.5;
   body.castShadow = true;
   cottage.add(body);
 
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xba5338, flatShading: true });
-  const roofGeo = new THREE.ConeGeometry(1.3, 0.8, 4);
-  roofGeo.rotateY(Math.PI / 4);
-  const roof = new THREE.Mesh(roofGeo, roofMat);
+  const roof = new THREE.Mesh(sharedGeometries.cottageRoof, sharedMaterials.cottageRoof);
   roof.position.y = 1.35;
   roof.scale.set(1.1, 1.0, 0.85);
   roof.castShadow = true;
   cottage.add(roof);
 
-  const chimneyMat = new THREE.MeshStandardMaterial({ color: 0x64748b, flatShading: true });
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.25), chimneyMat);
+  const chimney = new THREE.Mesh(sharedGeometries.cottageChimney, sharedMaterials.cottageChimney);
   chimney.position.set(0.4, 1.45, 0.2);
   cottage.add(chimney);
 
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x7c4e2d });
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.05), doorMat);
+  const door = new THREE.Mesh(sharedGeometries.cottageDoor, sharedMaterials.cottageDoor);
   door.position.set(0, 0.35, 0.61);
   cottage.add(door);
 
@@ -280,7 +275,7 @@ function createWorldBeacon(islandIndex) {
 // --- 4. BUILD THE 4 WORLDS ---
 
 // ====================================================================
-// WORLD 0: ADAS & OPENGL SIMULATION
+// WORLD 0: ADAS & OPENGL SIMULATION (ZERO GC BUFFER UPDATES)
 // ====================================================================
 const island0 = new THREE.Group();
 island0.position.set(0, 0, 0);
@@ -316,33 +311,56 @@ carCabin.castShadow = true;
 vehicleGroup.add(carCabin);
 
 const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, flatShading: true });
+const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.18, 8);
+wheelGeo.rotateZ(Math.PI / 2);
+
 [[-0.78, 0.3, 0.9], [0.78, 0.3, 0.9], [-0.78, 0.3, -0.9], [0.78, 0.3, -0.9]].forEach(([x, y, z]) => {
-  const w = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 8), wheelMat);
-  w.rotateZ(Math.PI / 2);
+  const w = new THREE.Mesh(wheelGeo, wheelMat);
   w.position.set(x, y, z);
   vehicleGroup.add(w);
 });
 vehicleGroup.position.copy(carCenterPos);
 island0.add(vehicleGroup);
 
-// Steering guidelines
+// --- ZERO-GC STEERING GUIDELINES (Pre-allocated static buffers) ---
 const guidelinesGroup = new THREE.Group();
 guidelinesGroup.position.set(0, 0.38, 0);
 island0.add(guidelinesGroup);
 
-const leftLineMesh = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 }));
-const rightLineMesh = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 }));
-const distanceNotchesGroup = new THREE.Group();
-guidelinesGroup.add(leftLineMesh, rightLineMesh, distanceNotchesGroup);
+const steeringSegments = 24;
+const leftLinePos = new Float32Array((steeringSegments + 1) * 3);
+const rightLinePos = new Float32Array((steeringSegments + 1) * 3);
+
+const leftLineGeo = new THREE.BufferGeometry();
+leftLineGeo.setAttribute('position', new THREE.BufferAttribute(leftLinePos, 3));
+const rightLineGeo = new THREE.BufferGeometry();
+rightLineGeo.setAttribute('position', new THREE.BufferAttribute(rightLinePos, 3));
+
+const lineBasicMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 });
+const leftLineMesh = new THREE.Line(leftLineGeo, lineBasicMat);
+const rightLineMesh = new THREE.Line(rightLineGeo, lineBasicMat);
+guidelinesGroup.add(leftLineMesh, rightLineMesh);
+
+// Pre-allocate 3 distance notches with fixed 6-element buffers (Zero garbage collection)
+const notchConfigs = [
+  { f: 0.25, color: 0xf43f5e }, // 1.2m Red
+  { f: 0.55, color: 0xf59e0b }, // 2.6m Amber
+  { f: 0.85, color: 0x10b981 }  // 4.0m Green
+];
+
+const distanceNotchLines = notchConfigs.map(cfg => {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const mesh = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: cfg.color, linewidth: 3 }));
+  guidelinesGroup.add(mesh);
+  return { mesh, cfg };
+});
 
 let currentSteeringAngle = 0;
 
 function updateSteeringGuidelines(angleDeg) {
   currentSteeringAngle = angleDeg;
   const rad = THREE.MathUtils.degToRad(angleDeg);
-  const segments = 24;
-  const leftPts = [];
-  const rightPts = [];
   const rearZ = carCenterPos.z - 0.9;
   const halfW = 0.75;
   const arcDist = 4.8;
@@ -352,43 +370,61 @@ function updateSteeringGuidelines(angleDeg) {
     statSteeringHud.textContent = `${angleDeg > 0 ? '+' : ''}${angleDeg.toFixed(1)}°`;
   }
 
-  while (distanceNotchesGroup.children.length > 0) {
-    const o = distanceNotchesGroup.children[0];
-    distanceNotchesGroup.remove(o);
-    if (o.geometry) o.geometry.dispose();
-  }
+  const isStraight = Math.abs(angleDeg) < 0.5;
+  const R = isStraight ? 0 : 2.0 / Math.tan(rad);
+  const invR = isStraight ? 0 : 1 / Math.abs(R);
+  const signR = R > 0 ? -1 : 1;
 
-  if (Math.abs(angleDeg) < 0.5) {
-    for (let i = 0; i <= segments; i++) {
-      const t = (i / segments) * arcDist;
-      leftPts.push(new THREE.Vector3(-halfW, 0.02, rearZ - t));
-      rightPts.push(new THREE.Vector3(halfW, 0.02, rearZ - t));
-    }
-  } else {
-    const R = 2.0 / Math.tan(rad);
-    for (let i = 0; i <= segments; i++) {
-      const t = (i / segments) * (arcDist / Math.abs(R));
-      const a = (R > 0 ? -1 : 1) * t;
+  for (let i = 0; i <= steeringSegments; i++) {
+    const fraction = i / steeringSegments;
+    let lx, lz, rx, rz;
+
+    if (isStraight) {
+      const z = rearZ - fraction * arcDist;
+      lx = -halfW;
+      rx = halfW;
+      lz = rz = z;
+    } else {
+      const a = signR * (fraction * arcDist * invR);
       const cosA = Math.cos(a);
       const sinA = Math.sin(a);
       const cx = R - R * cosA;
       const cz = rearZ - R * sinA;
-      leftPts.push(new THREE.Vector3(cx - halfW * cosA, 0.02, cz - halfW * sinA));
-      rightPts.push(new THREE.Vector3(cx + halfW * cosA, 0.02, cz + halfW * sinA));
+
+      lx = cx - halfW * cosA;
+      lz = cz - halfW * sinA;
+      rx = cx + halfW * cosA;
+      rz = cz + halfW * sinA;
     }
+
+    const idx = i * 3;
+    leftLinePos[idx] = lx;
+    leftLinePos[idx + 1] = 0.02;
+    leftLinePos[idx + 2] = lz;
+
+    rightLinePos[idx] = rx;
+    rightLinePos[idx + 1] = 0.02;
+    rightLinePos[idx + 2] = rz;
   }
 
-  leftLineMesh.geometry.dispose();
-  leftLineMesh.geometry = new THREE.BufferGeometry().setFromPoints(leftPts);
-  rightLineMesh.geometry.dispose();
-  rightLineMesh.geometry = new THREE.BufferGeometry().setFromPoints(rightPts);
+  leftLineGeo.attributes.position.needsUpdate = true;
+  rightLineGeo.attributes.position.needsUpdate = true;
 
-  [{ f: 0.25, c: 0xf43f5e }, { f: 0.55, c: 0xf59e0b }, { f: 0.85, c: 0x10b981 }].forEach(({ f, c }) => {
-    const idx = Math.floor(f * segments);
-    if (leftPts[idx] && rightPts[idx]) {
-      const g = new THREE.BufferGeometry().setFromPoints([leftPts[idx], rightPts[idx]]);
-      distanceNotchesGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: c, linewidth: 3 })));
-    }
+  // Update distance notch positions in-place
+  distanceNotchLines.forEach(({ mesh, cfg }) => {
+    const segIdx = Math.floor(cfg.f * steeringSegments);
+    const i3 = segIdx * 3;
+    const posArr = mesh.geometry.attributes.position.array;
+
+    posArr[0] = leftLinePos[i3];
+    posArr[1] = 0.02;
+    posArr[2] = leftLinePos[i3 + 2];
+
+    posArr[3] = rightLinePos[i3];
+    posArr[4] = 0.02;
+    posArr[5] = rightLinePos[i3 + 2];
+
+    mesh.geometry.attributes.position.needsUpdate = true;
   });
 }
 updateSteeringGuidelines(0);
@@ -404,15 +440,15 @@ const slotPts = [
 parkingSlotsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(slotPts), slotLineMat));
 island0.add(parkingSlotsGroup);
 
-// --- RUBBER-BAND ELASTIC PROXIMITY SPLINE ---
+// --- OPTIMIZED RUBBER-BAND ELASTIC PROXIMITY SPLINE ---
 const rubberBandGroup = new THREE.Group();
 island0.add(rubberBandGroup);
 
 const bandSampleCount = 96;
-const rubberBandGeometry = new THREE.BufferGeometry();
 const rubberBandPositions = new Float32Array((bandSampleCount + 1) * 3);
 const rubberBandColors = new Float32Array((bandSampleCount + 1) * 3);
 
+const rubberBandGeometry = new THREE.BufferGeometry();
 rubberBandGeometry.setAttribute('position', new THREE.BufferAttribute(rubberBandPositions, 3));
 rubberBandGeometry.setAttribute('color', new THREE.BufferAttribute(rubberBandColors, 3));
 
@@ -457,6 +493,9 @@ let isAutoPatrol = true;
 const baseEnvelopeHalfWidth = 1.85;
 const baseEnvelopeHalfLength = 2.65;
 const superellipseExponent = 2.6;
+const invExp = 2 / superellipseExponent;
+const PI2 = Math.PI * 2;
+const invBandCount = 1 / bandSampleCount;
 
 function updateRubberBandSpline() {
   const obsX = carCenterPos.x + Math.sin(obstacleAngleRad) * (obstacleDistance * 1.05);
@@ -464,24 +503,24 @@ function updateRubberBandSpline() {
   obstacleGroup.position.set(obsX, 0.38, obsZ);
 
   let maxSquishDepth = 0;
-  const positions = rubberBandGeometry.attributes.position.array;
-  const colors = rubberBandGeometry.attributes.color.array;
+  const positions = rubberBandPositions;
+  const colors = rubberBandColors;
 
   for (let i = 0; i <= bandSampleCount; i++) {
     const idx = i % bandSampleCount;
-    const theta = (idx / bandSampleCount) * Math.PI * 2;
+    const theta = idx * invBandCount * PI2;
 
     const cosT = Math.cos(theta);
     const sinT = Math.sin(theta);
     const signCos = cosT >= 0 ? 1 : -1;
     const signSin = sinT >= 0 ? 1 : -1;
 
-    const baseX = carCenterPos.x + signCos * Math.pow(Math.abs(cosT), 2 / superellipseExponent) * baseEnvelopeHalfWidth;
-    const baseZ = carCenterPos.z + signSin * Math.pow(Math.abs(sinT), 2 / superellipseExponent) * baseEnvelopeHalfLength;
+    const baseX = carCenterPos.x + signCos * Math.pow(Math.abs(cosT), invExp) * baseEnvelopeHalfWidth;
+    const baseZ = carCenterPos.z + signSin * Math.pow(Math.abs(sinT), invExp) * baseEnvelopeHalfLength;
 
     const toBaseX = baseX - carCenterPos.x;
     const toBaseZ = baseZ - carCenterPos.z;
-    const lenBase = Math.sqrt(toBaseX * toBaseX + toBaseZ * toBaseZ);
+    const lenBase = Math.hypot(toBaseX, toBaseZ);
     const dirX = toBaseX / lenBase;
     const dirZ = toBaseZ / lenBase;
 
@@ -493,9 +532,7 @@ function updateRubberBandSpline() {
       const normalizedDist = distToObs / influenceRadius;
       const falloff = Math.exp(-Math.pow(normalizedDist * 2.2, 2));
       const penetration = Math.max(0, influenceRadius - distToObs);
-      squish = penetration * 1.15 * falloff;
-      const maxAllowedSquish = lenBase - 0.95;
-      squish = Math.min(squish, maxAllowedSquish);
+      squish = Math.min(penetration * 1.15 * falloff, lenBase - 0.95);
 
       if (squish > maxSquishDepth) {
         maxSquishDepth = squish;
@@ -504,27 +541,27 @@ function updateRubberBandSpline() {
 
     const defX = baseX - dirX * squish;
     const defZ = baseZ - dirZ * squish;
-    const defY = 0.385;
+    const i3 = i * 3;
 
-    positions[i * 3] = defX;
-    positions[i * 3 + 1] = defY;
-    positions[i * 3 + 2] = defZ;
+    positions[i3] = defX;
+    positions[i3 + 1] = 0.385;
+    positions[i3 + 2] = defZ;
 
     const squishRatio = Math.min(1.0, squish / 0.85);
     if (squishRatio < 0.08) {
-      colors[i * 3] = 0.22;
-      colors[i * 3 + 1] = 0.74;
-      colors[i * 3 + 2] = 0.97;
+      colors[i3] = 0.22;
+      colors[i3 + 1] = 0.74;
+      colors[i3 + 2] = 0.97;
     } else if (squishRatio < 0.5) {
       const t = (squishRatio - 0.08) / 0.42;
-      colors[i * 3] = 0.22 + (0.96 - 0.22) * t;
-      colors[i * 3 + 1] = 0.74 + (0.62 - 0.74) * t;
-      colors[i * 3 + 2] = 0.97 + (0.04 - 0.97) * t;
+      colors[i3] = 0.22 + 0.74 * t;
+      colors[i3 + 1] = 0.74 - 0.12 * t;
+      colors[i3 + 2] = 0.97 - 0.93 * t;
     } else {
       const t = Math.min(1.0, (squishRatio - 0.5) / 0.5);
-      colors[i * 3] = 0.96;
-      colors[i * 3 + 1] = 0.62 + (0.25 - 0.62) * t;
-      colors[i * 3 + 2] = 0.04 + (0.23 - 0.04) * t;
+      colors[i3] = 0.96;
+      colors[i3 + 1] = 0.62 - 0.37 * t;
+      colors[i3 + 2] = 0.04 + 0.19 * t;
     }
   }
 
@@ -657,8 +694,10 @@ coinGroup.add(coinMesh);
 island2.add(coinGroup);
 
 const fenceMat = new THREE.MeshStandardMaterial({ color: 0x785338, flatShading: true });
+const fencePostGeo = new THREE.BoxGeometry(0.08, 0.5, 0.08);
+
 [-0.8, -0.2, 0.4, 1.0].forEach((z) => {
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), fenceMat);
+  const post = new THREE.Mesh(fencePostGeo, fenceMat);
   post.position.set(-2.8, 0.55, z);
   post.castShadow = true;
   island2.add(post);
@@ -722,49 +761,49 @@ const worlds = [
     index: 0,
     icon: '🚗',
     group: island0,
-    name: 'ADAS Simulation World',
-    domain: 'Automotive OpenGL ES / C++',
-    badge: 'Rubber-Band Spline',
+    name: 'Valeo ADAS Graphics World',
+    domain: 'Automotive OpenGL ES / C++ / Embedded GPU',
+    badge: 'Valeo ADAS',
     target: new THREE.Vector3(0, 0.8, 0),
     basePosY: 0,
     bobPhase: 0,
-    description: 'Real-time 360° elastic proximity envelope around the vehicle that dynamically squishes when obstacles approach, combined with Ackermann steering trajectory arcs.'
+    description: 'Real-time 360° elastic rubber-band proximity envelope around the vehicle that dynamically squishes when obstacles approach, combined with Ackermann steering trajectory arcs and parking slot demarcations under ASIL-B constraints.'
   },
   {
     index: 1,
     icon: '⚡',
     group: island1,
-    name: 'Unreal & Shaders World',
-    domain: 'Unreal Engine 5 / HLSL / PBR',
-    badge: 'PBR Shaders',
+    name: 'Shaders & WebGL Systems World',
+    domain: 'GLSL / WebGL / C++ OpenGL / Cloth Sim',
+    badge: 'Target US & Shaders',
     target: new THREE.Vector3(22, 1.8, -8),
     basePosY: 1.2,
     bobPhase: 1.8,
-    description: 'Mountain cavern water stream with a floating PBR shader crystal, demonstrating custom HLSL shading models, virtual texturing, and RenderDoc optimization.'
+    description: 'High-fidelity WebGL virtual try-on engine for Target (US), custom C++ OpenGL rendering engine, cloth simulation, and point-cache shaders that eliminate z-tearing on moving avatar bodies.'
   },
   {
     index: 2,
     icon: '🎮',
     group: island2,
-    name: 'Unity Systems World',
-    domain: 'Unity URP / C# Architecture',
-    badge: 'Game Arch',
+    name: 'Engine Architecture & Volumetrics World',
+    domain: 'Unity URP / Ray Marching / Memory Systems',
+    badge: 'The Lost House MMO',
     target: new THREE.Vector3(12, 0.2, 22),
     basePosY: -0.8,
     bobPhase: 3.5,
-    description: 'Stylized game diorama featuring a village cottage, physics-driven interactive coin, state machines, and allocation-free high-performance gameplay systems.'
+    description: 'Architecture for large-scale MMO "The Lost House", mobile-optimized cloud ray-marching shaders, dynamic volumetric fog, and 0-GC procedural tilemap map builder using UniTask.'
   },
   {
     index: 3,
     icon: '⚙️',
     group: island3,
-    name: 'Graphics Core World',
-    domain: 'Low-Level Graphics & Mathematics',
-    badge: 'Math & Matrix',
+    name: '3D Math, IK & Systems World',
+    domain: 'Linear Algebra / Inverse Kinematics / AI Trees',
+    badge: 'Udemy 1000+ Students',
     target: new THREE.Vector3(-18, 1.2, 14),
     basePosY: 0.5,
     bobPhase: 5.2,
-    description: 'Foundational graphics engineering laboratory featuring the 5-stage pipeline monoliths, 3D coordinate frame gizmos, and matrix transformation visuals.'
+    description: 'Deep 3D mathematics, custom Inverse Kinematics (IK) FPS controller from scratch, visual behavior tree node editor, and foundational C++ computer vision at Robert Bosch.'
   }
 ];
 
@@ -778,26 +817,21 @@ worlds.forEach((w) => {
   });
 });
 
-// --- 5. FLOATING AIR CLOUDS ---
+// --- 5. FLOATING AIR CLOUDS (Zero-Allocation Batching) ---
 const cloudsGroup = new THREE.Group();
 scene.add(cloudsGroup);
 
 function createCloud(x, y, z, scale = 1.0) {
   const cloud = new THREE.Group();
-  const cMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    flatShading: true,
-    roughness: 0.9,
-    transparent: true,
-    opacity: 0.9
-  });
 
-  const puff1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), cMat);
+  const puff1 = new THREE.Mesh(sharedGeometries.cloudPuff1, sharedMaterials.cloud);
   cloud.add(puff1);
-  const puff2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), cMat);
+
+  const puff2 = new THREE.Mesh(sharedGeometries.cloudPuff2, sharedMaterials.cloud);
   puff2.position.set(0.9, -0.1, 0.1);
   cloud.add(puff2);
-  const puff3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), cMat);
+
+  const puff3 = new THREE.Mesh(sharedGeometries.cloudPuff3, sharedMaterials.cloud);
   puff3.position.set(-0.8, -0.15, 0);
   cloud.add(puff3);
 
@@ -819,50 +853,85 @@ let targetCamPos = overviewOffset.clone();
 let isTransitioning = false;
 let lastScrollTime = 0;
 
+// Grab persistent UI references (these always exist in DOM)
 const worldPopupMenu = document.querySelector('#world-popup-menu');
 const overviewPrompt = document.querySelector('#overview-prompt');
 const telemetryPanel = document.querySelector('#telemetry-panel');
 
-/**
- * Returns to Archipelago Overview mode:
- * - Hides the world menu
- * - Hides the telemetry panel
- * - Pulls camera back to frame all islands
- */
-function returnToOverview() {
+let currentPage = 'home';
+
+// ── PAGE SWITCHER ──────────────────────────────────────────
+function switchPage(pageName, diveIndex = null) {
+  currentPage = pageName;
+
+  const pageHome    = document.querySelector('#page-home');
+  const pageBlog    = document.querySelector('#page-blog');
+  const pagePortfolio = document.querySelector('#page-portfolio');
+  const footerNav   = document.querySelector('#portfolio-footer');
+
+  // Update all nav buttons across both home-nav and ph-page-nav
+  document.querySelectorAll('[data-page]').forEach((el) => {
+    if (el.tagName === 'BUTTON') {
+      el.classList.toggle('active', el.dataset.page === pageName);
+    }
+  });
+
+  if (pageName === 'home') {
+    pageHome?.classList.remove('page-hidden');
+    pageBlog?.classList.add('page-hidden');
+    pagePortfolio?.classList.add('page-hidden');
+    // Hide all portfolio UI
+    if (worldPopupMenu) { worldPopupMenu.classList.remove('open'); worldPopupMenu.classList.add('hidden'); }
+    if (telemetryPanel) { telemetryPanel.classList.remove('open'); telemetryPanel.classList.add('hidden'); }
+    if (overviewPrompt) overviewPrompt.classList.add('hidden');
+    if (footerNav) footerNav.classList.add('hidden');
+    // Reset camera to distant overview
+    _returnToOverview(34.0);
+
+  } else if (pageName === 'portfolio') {
+    pageHome?.classList.add('page-hidden');
+    pageBlog?.classList.add('page-hidden');
+    pagePortfolio?.classList.remove('page-hidden');
+    if (footerNav) footerNav.classList.remove('hidden');
+
+    if (diveIndex !== null) {
+      diveIntoWorld(diveIndex);
+    } else {
+      returnToOverview(); // shows overview-prompt + resets camera
+    }
+
+  } else if (pageName === 'blog') {
+    pageHome?.classList.add('page-hidden');
+    pageBlog?.classList.remove('page-hidden');
+    pagePortfolio?.classList.add('page-hidden');
+    if (worldPopupMenu) { worldPopupMenu.classList.remove('open'); worldPopupMenu.classList.add('hidden'); }
+    if (telemetryPanel) { telemetryPanel.classList.remove('open'); telemetryPanel.classList.add('hidden'); }
+    if (overviewPrompt) overviewPrompt.classList.add('hidden');
+    if (footerNav) footerNav.classList.add('hidden');
+    _returnToOverview(34.0);
+  }
+}
+
+// Internal camera reset — does NOT touch page visibility
+function _returnToOverview(customFrustum = overviewFrustum) {
   isOverviewMode = true;
-  targetFrustum = overviewFrustum;
+  targetFrustum = customFrustum;
   targetLookAt.set(0, 0, 0);
   targetCamPos.copy(overviewOffset);
   isTransitioning = true;
-
-  // HIDE POPUP MENU & TELEMETRY PANEL
-  worldPopupMenu.classList.remove('open');
-  worldPopupMenu.classList.add('hidden');
-
-  if (telemetryPanel) {
-    telemetryPanel.classList.remove('open');
-    telemetryPanel.classList.add('hidden');
-  }
-
-  // SHOW OVERVIEW BANNER
-  if (overviewPrompt) overviewPrompt.classList.remove('hidden');
-
-  // Deselect tabs
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.island-pill').forEach(p => p.classList.remove('active'));
-
-  // Show all beacon markers
   islandBeacons.forEach(b => b.group.visible = true);
 }
 
-/**
- * Dives INSIDE a selected island world:
- * - Zooms camera in close
- * - Centers on that island
- * - Shows telemetry panel if ADAS is enabled (World 0)
- * - POPS UP the tailored world menu!
- */
+// Public "back to overview" (stays in portfolio, hides popup)
+function returnToOverview() {
+  if (worldPopupMenu) { worldPopupMenu.classList.remove('open'); worldPopupMenu.classList.add('hidden'); }
+  if (telemetryPanel) { telemetryPanel.classList.remove('open'); telemetryPanel.classList.add('hidden'); }
+  if (overviewPrompt) overviewPrompt.classList.remove('hidden');
+  _returnToOverview();
+}
+
 function diveIntoWorld(index) {
   const newIndex = ((index % worlds.length) + worlds.length) % worlds.length;
   currentWorldIndex = newIndex;
@@ -874,10 +943,9 @@ function diveIntoWorld(index) {
   targetCamPos.copy(activeWorld.target).add(isoOffset);
   isTransitioning = true;
 
-  // HIDE OVERVIEW BANNER
   if (overviewPrompt) overviewPrompt.classList.add('hidden');
 
-  // SHOW TELEMETRY PANEL ONLY WHEN ADAS IS ENABLED (WORLD 0)
+  // TELEMETRY PANEL IS ONLY SHOWN WHEN ADAS IS ENABLED (WORLD 0)
   if (telemetryPanel) {
     if (newIndex === 0) {
       telemetryPanel.classList.remove('hidden');
@@ -888,7 +956,6 @@ function diveIntoWorld(index) {
     }
   }
 
-  // Update navigation tabs & pills
   document.querySelectorAll('.nav-tab').forEach((tab) => {
     tab.classList.toggle('active', parseInt(tab.dataset.index) === newIndex);
   });
@@ -896,16 +963,11 @@ function diveIntoWorld(index) {
     pill.classList.toggle('active', parseInt(pill.dataset.index) === newIndex);
   });
 
-  // Hide beacon on current active island to keep view clean
   islandBeacons.forEach((b, i) => b.group.visible = i !== newIndex);
 
-  // POP UP THE DEDICATED WORLD MENU
   renderWorldPopupMenu(activeWorld);
 }
 
-/**
- * Injects and pops up the tailored interactive menu for the active world
- */
 function renderWorldPopupMenu(world) {
   document.querySelector('#world-icon').textContent = world.icon;
   document.querySelector('#world-number').textContent = `WORLD ${world.index + 1} / 4`;
@@ -919,7 +981,6 @@ function renderWorldPopupMenu(world) {
   let html = `<div class="world-desc-card">${world.description}</div>`;
 
   if (world.index === 0) {
-    // WORLD 0: ADAS & OPENGL
     html += `
       <span class="section-label">🫧 Rubber-Band Proximity Controls</span>
       
@@ -975,9 +1036,18 @@ function renderWorldPopupMenu(world) {
           <span>Parking Slot Demarcation</span>
         </label>
       </div>
+
+      <div class="control-group" style="margin-top: 10px;">
+        <label>Valeo ADAS Embedded Graphics:</label>
+        <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
+          <li><b>Automotive SoC:</b> Real-time OpenGL ES pipelines running under ISO 26262 ASIL-B safety standards.</li>
+          <li><b>Elastic Spline Squish:</b> 360° safety envelope with Gaussian radial indentation upon obstacle proximity.</li>
+          <li><b>Ackermann Kinematics:</b> Dynamic Bézier ribbon trajectory projected from CAN bus steering angle (SAS).</li>
+          <li><b>Surround View (AVM):</b> Inverse Perspective Mapping (IPM) unwarping 4 fisheye cameras with slot detection.</li>
+        </ul>
+      </div>
     `;
   } else if (world.index === 1) {
-    // WORLD 1: UNREAL & SHADERS
     html += `
       <span class="section-label">✨ PBR Shader Material Lab</span>
       <div class="control-group">
@@ -989,16 +1059,25 @@ function renderWorldPopupMenu(world) {
       </div>
 
       <div class="control-group" style="margin-top: 10px;">
-        <label>Visual Features in this World:</label>
+        <label>Graphics Engineering Highlights:</label>
         <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
-          <li>Cascading water stream through mountain cavern arch</li>
-          <li>Low-poly stone forge workshop with warm glowing windows</li>
-          <li>Interactive rotating PBR crystal pedestal</li>
+          <li><b>Target (US) Virtual Try-On:</b> Tech lead for WebGL showrooms with 2D sprite frames in HDR environments.</li>
+          <li><b>Point Cache Garment Shaders:</b> Authored custom shaders eliminating z-tearing on dynamic body avatars.</li>
+          <li><b>Cloth Simulation & GLTF/GLB:</b> Built custom OpenGL/WebGL serializer and cloth editor.</li>
+          <li><b>Custom C++ OpenGL Engine:</b> Hand-crafted engine with OBJ loader and mouse controls.</li>
         </ul>
+      </div>
+
+      <div class="project-links-row">
+        <a href="https://github.com/mikeAlpha/CustomEngine-using-OpenGL" target="_blank" rel="noopener noreferrer" class="project-link-btn">
+          🐙 C++ OpenGL Engine
+        </a>
+        <a href="https://github.com/mikeAlpha/GarmentCustomiserUnityByCombiningBones" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
+          🦴 Bone Combiner Garment
+        </a>
       </div>
     `;
   } else if (world.index === 2) {
-    // WORLD 2: UNITY SYSTEMS
     html += `
       <span class="section-label">🎮 Interactive Gameplay Physics</span>
       <div class="control-group">
@@ -1007,16 +1086,25 @@ function renderWorldPopupMenu(world) {
       </div>
 
       <div class="control-group" style="margin-top: 10px;">
-        <label>Architecture Highlights:</label>
+        <label>MMO & Engine Architecture:</label>
         <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
-          <li>Zero-allocation hot update loops (0 GC Alloc)</li>
-          <li>Custom Scriptable Render Passes in URP</li>
-          <li>Event-driven modular state machine systems</li>
+          <li><b>Cloud Ray Marching Shaders:</b> Mobile-optimized volumetric ray marching with Beer-Lambert absorption & dynamic fog.</li>
+          <li><b>The Lost House MMO:</b> Designed scalable client architecture, live event streaming, and WebSocket sync.</li>
+          <li><b>Isometric 2D in 3D:</b> Rendered high-fidelity 2D isometric building sprites inside a 3D Unity environment.</li>
+          <li><b>UniTask Procedural Builder:</b> Zero-GC allocation tilemap building system on a grid.</li>
         </ul>
+      </div>
+
+      <div class="project-links-row">
+        <a href="https://github.com/mikeAlpha/Interactive-Cloud-System-for-low-poly-games" target="_blank" rel="noopener noreferrer" class="project-link-btn">
+          ☁️ Cloud Ray Marching
+        </a>
+        <a href="https://github.com/mikeAlpha/MapBuilderForTilemap" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
+          🗺️ UniTask Tilemap Builder
+        </a>
       </div>
     `;
   } else if (world.index === 3) {
-    // WORLD 3: GRAPHICS CORE & MATH
     html += `
       <span class="section-label">⚙️ Matrix & Math Visualizers</span>
       <div class="control-group">
@@ -1027,19 +1115,31 @@ function renderWorldPopupMenu(world) {
       </div>
 
       <div class="control-group" style="margin-top: 10px;">
-        <label>Low-Level Engine Core:</label>
+        <label>3D Math, IK & Teaching:</label>
         <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
-          <li>5-Stage Render Pipeline Monolith Pillars</li>
-          <li>Affine math, Quaternions, and Frustum Culling</li>
-          <li>Multi-pass Framebuffer Objects (FBO) & VAO buffers</li>
+          <li><b>Udemy Instructor (1000+ Students):</b> 4.82★ average rating teaching 3D vector math, state machines & pathfinding.</li>
+          <li><b>Custom IK FPS Controller:</b> From scratch with procedural weapon sway, recoil impulse & inverse kinematics.</li>
+          <li><b>Visual Node Behavior Tree:</b> Custom node editor for hierarchical rule-based AI.</li>
+          <li><b>Robert Bosch Internship:</b> OpenCV marker-based AR tracking & Kinect 3D virtual fitting room.</li>
         </ul>
+      </div>
+
+      <div class="project-links-row">
+        <a href="https://www.udemy.com/course/3d-platformer-game-using-unity" target="_blank" rel="noopener noreferrer" class="project-link-btn">
+          🎓 Udemy 3D Course
+        </a>
+        <a href="https://github.com/mikeAlpha/fps_controller" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
+          🎯 Custom IK Controller
+        </a>
+        <a href="https://github.com/mikeAlpha/BehaviourTree" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
+          🌳 Node Behavior Tree
+        </a>
       </div>
     `;
   }
 
   contentContainer.innerHTML = html;
 
-  // POP UP ANIMATION
   worldPopupMenu.classList.remove('hidden');
   worldPopupMenu.classList.add('open');
 
@@ -1048,7 +1148,6 @@ function renderWorldPopupMenu(world) {
 
 function bindWorldPopupEventListeners(worldIndex) {
   if (worldIndex === 0) {
-    // Telemetry toggle
     const tTele = document.querySelector('#toggle-telemetry');
     if (tTele && telemetryPanel) {
       tTele.addEventListener('change', (e) => {
@@ -1157,8 +1256,21 @@ function bindWorldPopupEventListeners(worldIndex) {
   }
 }
 
-// Global Keyboard Navigation (A / D for steering)
+// Global Keyboard Navigation (A / D for steering, Escape for back)
 window.addEventListener('keydown', (e) => {
+  // Escape: go back to overview if in a world, or home if in portfolio overview
+  if (e.code === 'Escape') {
+    if (currentPage === 'portfolio') {
+      if (!isOverviewMode) {
+        returnToOverview();
+      } else {
+        switchPage('home');
+      }
+    } else if (currentPage === 'blog') {
+      switchPage('home');
+    }
+    return;
+  }
   if (!isOverviewMode && currentWorldIndex === 0) {
     const sSlider = document.querySelector('#steering-slider');
     const sVal = document.querySelector('#steering-val');
@@ -1176,38 +1288,48 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Back to Overview Button
+// UI Event bindings
+// ── All nav buttons with data-page (home-nav, ph-page-nav, blog pills)
+document.querySelectorAll('[data-page]').forEach((el) => {
+  if (el.tagName === 'BUTTON') {
+    el.addEventListener('click', () => switchPage(el.dataset.page));
+  }
+});
+
+// Enter portfolio circle button on home page
+const btnEnterPortfolio = document.querySelector('#btn-enter-portfolio');
+if (btnEnterPortfolio) btnEnterPortfolio.addEventListener('click', () => switchPage('portfolio'));
+
+// Back to overview from popup
 const btnBackOverview = document.querySelector('#btn-back-overview');
 if (btnBackOverview) btnBackOverview.addEventListener('click', returnToOverview);
 
-// Close Popup Button
 const btnPopupClose = document.querySelector('#btn-popup-close');
 if (btnPopupClose) btnPopupClose.addEventListener('click', returnToOverview);
 
-// Popup World Next / Prev Buttons
+// World prev/next
 const btnWorldPrev = document.querySelector('#btn-world-prev');
 const btnWorldNext = document.querySelector('#btn-world-next');
 if (btnWorldPrev) btnWorldPrev.addEventListener('click', () => diveIntoWorld(currentWorldIndex - 1));
 if (btnWorldNext) btnWorldNext.addEventListener('click', () => diveIntoWorld(currentWorldIndex + 1));
 
-// Bottom Carousel Prev / Next Buttons
+// Island footer carousel
 const btnPrevIsland = document.querySelector('#btn-prev-island');
 const btnNextIsland = document.querySelector('#btn-next-island');
 if (btnPrevIsland) btnPrevIsland.addEventListener('click', () => diveIntoWorld(currentWorldIndex - 1));
 if (btnNextIsland) btnNextIsland.addEventListener('click', () => diveIntoWorld(currentWorldIndex + 1));
 
-// Header Nav Tabs
 document.querySelectorAll('.nav-tab').forEach((tab) => {
   tab.addEventListener('click', () => diveIntoWorld(parseInt(tab.dataset.index)));
 });
 
-// Bottom Carousel Pills
 document.querySelectorAll('.island-pill').forEach((pill) => {
   pill.addEventListener('click', () => diveIntoWorld(parseInt(pill.dataset.index)));
 });
 
-// Mouse Wheel Scroll to cycle worlds
+// Wheel scroll — portfolio only
 window.addEventListener('wheel', (e) => {
+  if (currentPage !== 'portfolio') return;
   if (document.querySelector('#experience-drawer').classList.contains('open')) return;
   const now = performance.now();
   if (Math.abs(e.deltaY) > 25 && now - lastScrollTime > 650) {
@@ -1216,50 +1338,60 @@ window.addEventListener('wheel', (e) => {
   }
 }, { passive: true });
 
-// RAYCASTING: CLICK ANY ISLAND IN 3D TO DIVE INSIDE THAT WORLD!
+// Raycasting — portfolio only
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 
 window.addEventListener('pointerdown', (e) => {
+  if (currentPage !== 'portfolio') return;
   if (e.target.tagName !== 'CANVAS') return;
-
   mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-
   raycaster.setFromCamera(mouse, camera);
   const intersects = raycaster.intersectObjects(clickableIslands, false);
-
   if (intersects.length > 0) {
     const clickedIdx = intersects[0].object.userData.islandIndex;
-    if (clickedIdx !== undefined) {
-      diveIntoWorld(clickedIdx);
-    }
+    if (clickedIdx !== undefined) diveIntoWorld(clickedIdx);
   }
 });
 
+// Throttled hover cursor
+let lastPointerMoveTime = 0;
 window.addEventListener('pointermove', (e) => {
-  if (e.target.tagName !== 'CANVAS') {
+  if (currentPage !== 'portfolio' || e.target.tagName !== 'CANVAS') {
     document.body.style.cursor = 'default';
     return;
   }
+  const now = performance.now();
+  if (now - lastPointerMoveTime < 32) return;
+  lastPointerMoveTime = now;
   mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
   const intersects = raycaster.intersectObjects(clickableIslands, false);
   document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'default';
-});
+}, { passive: true });
 
 // --- 7. DETAILED CASE STUDY DRAWER ---
 const caseStudyData = [
   {
-    title: 'ADAS Obstacle Detection & Elastic Rubber-Band Splines',
-    domain: 'Automotive OpenGL ES / C++',
-    metrics: [{ num: '60 FPS', label: 'Embedded Automotive SoC' }, { num: '< 16ms', label: 'End-to-End Latency' }],
+    title: 'Valeo ADAS Obstacle Detection & Elastic Rubber-Band Splines',
+    domain: 'Automotive OpenGL ES / C++ / Embedded GPU',
+    metrics: [
+      { num: '60 FPS', label: 'Embedded Automotive SoC' },
+      { num: '< 16ms', label: 'Deterministic Latency' },
+      { num: 'ASIL-B', label: 'ISO 26262 Safety Level' },
+      { num: '360°', label: 'Proximity Safety Envelope' }
+    ],
+    links: [
+      { icon: '💼', label: 'LinkedIn Profile', url: 'https://www.linkedin.com/in/arkadeb/' },
+      { icon: '🐙', label: 'GitHub: mikeAlpha', url: 'https://github.com/mikeAlpha' }
+    ],
     blocks: [
       {
         h: '🫧 Elastic Rubber-Band Obstacle Envelope',
         p: 'Architected an interactive 360° proximity safety envelope that wraps around the vehicle perimeter like an elastic membrane. As obstacles (pedestrians, barriers, vehicles) approach, the spline dynamically indents and squishes inward toward the chassis with radial Gaussian falloff, color-shifting from Safe Cyan to Hazard Crimson Red in real time.',
-        tags: ['Elastic Splines', 'Proximity Deform', 'Superellipse Math', 'OpenGL ES', 'Vertex Shaders']
+        tags: ['Elastic Splines', 'Proximity Deform', 'Superellipse Math', 'OpenGL ES', 'Vertex Shaders', 'ASIL-B']
       },
       {
         h: '📐 Dynamic Steering Guidelines (Bicycle Model)',
@@ -1274,53 +1406,101 @@ const caseStudyData = [
     ]
   },
   {
-    title: 'Unreal Engine Architecture & Shaders',
-    domain: 'Unreal Engine 5 / C++ / HLSL',
-    metrics: [{ num: '40%', label: 'Draw Call Reduction' }, { num: 'PBR', label: 'Physically Based Shading' }],
+    title: 'Shaders, WebGL & Custom C++ Graphics Engine',
+    domain: 'GLSL / WebGL / C++ OpenGL / Cloth Sim',
+    metrics: [
+      { num: 'Target US', label: 'Virtual Showroom Clients' },
+      { num: 'Zero Tearing', label: 'Point Cache Garment Shaders' },
+      { num: 'Custom Engine', label: 'C++ OpenGL from Scratch' },
+      { num: 'Binary GLTF', label: 'High-Perf 3D Serializer' }
+    ],
+    links: [
+      { icon: '🐙', label: 'GitHub: CustomEngine-using-OpenGL', url: 'https://github.com/mikeAlpha/CustomEngine-using-OpenGL' },
+      { icon: '🦴', label: 'GitHub: Bone Combiner Garment Tool', url: 'https://github.com/mikeAlpha/GarmentCustomiserUnityByCombiningBones' }
+    ],
     blocks: [
       {
-        h: '✨ Custom Shading Models & HLSL',
-        p: 'Authored custom HLSL shading models, post-processing blendables, and volumetric effects. Developed procedural environment materials with distance-field ambient occlusion and runtime virtual texturing (RVT).',
-        tags: ['Unreal Engine', 'HLSL', 'Custom Shading Models', 'Niagara VFX', 'RVT']
+        h: '✨ Point Cache Garment Shaders (Z-Tearing Elimination)',
+        p: 'At Bigthinx, authored custom shaders for point-cache animated garments to properly synchronize vertex positions with human avatar skeletal motion, completely eliminating z-fighting and tearing artifacts during complex body movements in HDR WebGL environments.',
+        tags: ['Point Cache Shaders', 'GLSL', 'Z-Fighting Prevention', 'WebGL', 'HDR Environments']
       },
       {
-        h: '🛠️ Rendering Pipeline & Profiling',
-        p: 'Profiled complex game levels using Unreal Insights, GPU Visualizer, and RenderDoc. Optimized draw call counts, reduced overdraw with early Z-pass configurations, and tuned LOD transitions.',
-        tags: ['RenderDoc', 'Unreal Insights', 'LOD Hierarchies', 'Draw Call Batching']
+        h: '👗 Cloth Simulation & Custom OpenGL/WebGL Editor',
+        p: 'Architected a custom editor tool leveraging OpenGL/WebGL for GLTF/GLB model serialization with real-time cloth simulation, enabling automated AI-driven garment sizing and shrinkage visualization for Target (US), Infosys, and Accenture.',
+        tags: ['Cloth Simulation', 'GLTF/GLB Serialization', 'OpenGL/WebGL Tooling', 'Tech Lead']
+      },
+      {
+        h: '⚡ Custom C++ OpenGL Rendering Engine from Scratch',
+        p: 'Engineered a standalone 3D rendering engine in C++ and OpenGL featuring an OBJ mesh loader, smooth mouse orbit camera, shader compilation pipelines, and efficient Vertex Array Object (VAO/VBO) buffer management.',
+        tags: ['C++ Modern Engine', 'OpenGL 3.3+', 'OBJ Loader Parser', 'GLSL Shader Pipeline']
       }
     ]
   },
   {
-    title: 'Unity Engine & Gameplay Systems',
-    domain: 'Unity / C# / Universal Render Pipeline',
-    metrics: [{ num: '0 GC Alloc', label: 'Hot Update Loops' }, { num: 'URP', label: 'Custom Render Passes' }],
+    title: 'MMO Engine Architecture & Volumetric Ray Marching',
+    domain: 'Unity URP / Ray Marching / Memory Systems',
+    metrics: [
+      { num: '0 GC Alloc', label: 'Hot Update Loops' },
+      { num: 'Mobile GPU', label: 'Optimized Cloud Ray Marching' },
+      { num: 'UniTask', label: 'Async Procedural Generation' },
+      { num: 'MMO Scale', label: 'Real-Time WebSocket Sync' }
+    ],
+    links: [
+      { icon: '☁️', label: 'GitHub: Interactive Cloud Ray Marching', url: 'https://github.com/mikeAlpha/Interactive-Cloud-System-for-low-poly-games' },
+      { icon: '🗺️', label: 'GitHub: UniTask MapBuilder', url: 'https://github.com/mikeAlpha/MapBuilderForTilemap' }
+    ],
     blocks: [
       {
-        h: '🕹️ Modular Gameplay Architecture',
-        p: 'Designed robust gameplay systems using state machines, event-driven decoupled architectures, and custom physics integration. Authored high-performance C# scripts utilizing DOTS and Job System.',
-        tags: ['Unity URP', 'C# Architecture', 'Unity Job System', 'State Machines']
+        h: '☁️ Mobile-Optimized Cloud Ray Marching & Volumetric Fog',
+        p: 'Implemented custom volumetric ray-marching shaders optimized for mobile GPUs, featuring Beer-Lambert optical depth absorption, dynamic volumetric fog layers, and screen-space dissolve transitions.',
+        tags: ['Ray Marching', 'Volumetric Clouds', 'Beer-Lambert Absorption', 'HLSL', 'Shader Graph']
       },
       {
-        h: '🎨 Custom URP Render Passes',
-        p: 'Extended the Universal Render Pipeline with custom Scriptable Render Passes to achieve stylized visual effects, outline detection, and custom depth-buffer blits.',
-        tags: ['Scriptable Render Pipeline', 'Custom Passes', 'Shader Graph', 'Profiler']
+        h: '🏰 Hybrid 2D Isometric Sprites in 3D Environments',
+        p: 'Architected a rendering pipeline displaying high-resolution isometric 2D building sprites correctly sorted with depth buffers within a 3D Unity environment for "The Lost House" MMO.',
+        tags: ['Isometric Sorting', 'Hybrid 2D/3D', 'Sprite Shaders', 'Unity URP']
+      },
+      {
+        h: '🗺️ Zero-GC Procedural Tilemap Map Builder',
+        p: 'Engineered a custom Unity Tilemap building system with drag-and-drop placement on a grid. Utilized UniTask and pre-allocated memory buffers to achieve 0 GC allocations during map streaming and live zooming.',
+        tags: ['UniTask', 'Zero GC Allocation', 'Tilemap Systems', 'Memory Architecture', 'C#']
       }
     ]
   },
   {
-    title: 'Core Graphics & 3D Math Foundations',
-    domain: 'OpenGL / Vulkan / 3D Math Foundations',
-    metrics: [{ num: 'GLSL / HLSL', label: 'Cross-Engine Shaders' }, { num: 'Low Overhead', label: 'Memory Layouts' }],
+    title: '3D Math, Inverse Kinematics & Graphics Systems',
+    domain: 'Linear Algebra / Inverse Kinematics / AI Trees',
+    metrics: [
+      { num: '1000+ Students', label: 'Udemy Instructor (4.82★)' },
+      { num: 'Analytical IK', label: 'Procedural Animation Solver' },
+      { num: 'Robert Bosch', label: 'C++ Computer Vision Internship' },
+      { num: 'Node Editor', label: 'Hierarchical Behavior Trees' }
+    ],
+    links: [
+      { icon: '🎓', label: 'Udemy Course: 3D Platformer & Math', url: 'https://www.udemy.com/course/3d-platformer-game-using-unity' },
+      { icon: '🎯', label: 'GitHub: Custom IK FPS Controller', url: 'https://github.com/mikeAlpha/fps_controller' },
+      { icon: '🌳', label: 'GitHub: Visual Node Behavior Tree', url: 'https://github.com/mikeAlpha/BehaviourTree' }
+    ],
     blocks: [
       {
-        h: '📐 3D Mathematics & Matrix Transforms',
-        p: 'Deep mathematical fluency in affine transformations, quaternion rotations, projection matrix derivations, frustum culling, and spatial partitioning structures (BVH, Octrees, Quadtrees).',
-        tags: ['Linear Algebra', 'Quaternions', 'Frustum Culling', 'BVH Trees']
+        h: '🎓 Top-Rated Udemy Instructor (3D Game Math & Systems)',
+        p: 'Created acclaimed game development courses on Udemy with 1000+ students and a 4.82★ rating, teaching 3D vector math, transformation matrices, state machines, A* pathfinding, and machine learning agents.',
+        tags: ['Udemy Instructor', '3D Vector Math', 'State Machines', 'A* Pathfinding', 'Game Architecture']
       },
       {
-        h: '⚡ Low-Level Buffer Management & GLSL',
-        p: 'Hand-crafted modern OpenGL pipelines utilizing Vertex Array Objects (VAO), Vertex Buffer Objects (VBO), Framebuffer Objects (FBO) for multi-pass post-processing, and Uniform Buffer Objects (UBO).',
-        tags: ['VAO / VBO / FBO', 'GLSL 4.5', 'Multi-Pass Rendering', 'Memory Alignment']
+        h: '🎯 Custom Inverse Kinematics (IK) FPS Controller',
+        p: 'Engineered an FPS character controller from scratch in C# featuring custom two-bone and three-bone analytical IK solvers, procedural weapon sway, recoil impulses, and inventory management.',
+        tags: ['Inverse Kinematics (IK)', 'Procedural Animation', 'Trigonometric Solvers', 'Weapon Sway']
+      },
+      {
+        h: '🌳 Visual Node-Editor Behavior Tree',
+        p: 'Built a standalone visual node editor and runtime execution tree for hierarchical, rule-based AI decision making with low evaluation overhead.',
+        tags: ['Behavior Trees', 'Visual Node Editor', 'Rule-Based AI', 'Hierarchical State']
+      },
+      {
+        h: '🔬 Robert Bosch Internship: AR & Kinect Fitting Room',
+        p: 'During his foundational C++ internship at Robert Bosch, developed marker-based AR for real estate 3D visualization using OpenCV, and built a real-time virtual fitting room using Xbox Kinect for body skeleton tracking.',
+        tags: ['Robert Bosch', 'OpenCV Marker Tracking', 'Xbox Kinect', 'Computer Vision', 'C++']
       }
     ]
   }
@@ -1343,6 +1523,15 @@ function openCaseStudy(index) {
           </div>
         `).join('')}
       </div>
+      ${d.links && d.links.length > 0 ? `
+        <div class="project-links-row" style="margin-bottom: 22px;">
+          ${d.links.map(l => `
+            <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="project-link-btn">
+              ${l.icon || '🔗'} ${l.label}
+            </a>
+          `).join('')}
+        </div>
+      ` : ''}
       ${d.blocks.map(b => `
         <div class="feature-block">
           <h4>${b.h}</h4>
@@ -1379,7 +1568,7 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 });
 
-// --- 9. ANIMATION LOOP ---
+// --- 9. HIGH-PERFORMANCE ANIMATION LOOP ---
 const clock = new THREE.Clock();
 let frameCount = 0;
 let lastFpsTime = 0;
@@ -1422,12 +1611,14 @@ function animate() {
   });
 
   // Beacons animation (rotating diamonds and pulsating rings)
-  islandBeacons.forEach((b, i) => {
-    b.diamond.rotation.y += delta * 1.2;
-    b.diamond.position.y = Math.sin(time * 2.0 + i) * 0.15;
-    const s = 1.0 + Math.sin(time * 3.0 + i) * 0.12;
-    b.ring.scale.set(s, s, s);
-  });
+  if (isOverviewMode) {
+    islandBeacons.forEach((b, i) => {
+      b.diamond.rotation.y += delta * 1.2;
+      b.diamond.position.y = Math.sin(time * 2.0 + i) * 0.15;
+      const s = 1.0 + Math.sin(time * 3.0 + i) * 0.12;
+      b.ring.scale.set(s, s, s);
+    });
+  }
 
   // Clouds drift
   cloudsGroup.children.forEach((c, idx) => {
@@ -1435,8 +1626,8 @@ function animate() {
     if (c.position.x > 35) c.position.x = -35;
   });
 
-  // World 0: Auto-Patrol Obstacle
-  if (isAutoPatrol) {
+  // World 0: Auto-Patrol Obstacle (Only updates calculations when needed)
+  if (!isOverviewMode && currentWorldIndex === 0 && isAutoPatrol) {
     obstacleAngleRad += delta * 0.65;
     obstacleDistance = 1.6 + Math.sin(time * 1.4) * 0.45;
 
@@ -1485,6 +1676,6 @@ function animate() {
   }
 }
 
-// Start in Overview Mode (Menus are hidden)
-returnToOverview();
+// Start on Home Page (Upper panel navigation, hero tag, CTA to 3D portfolio)
+switchPage('home');
 animate();
