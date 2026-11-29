@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Arka Deb | Graphics &amp; ADAS Engineer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
     {
@@ -16,111 +19,225 @@
 </head>
 <body>
 
-  <!-- 3D WebGL Canvas (always rendered beneath all pages) -->
+  <!-- 3D WebGL Canvas (renders floating islands on Home & 3D Demo mode) -->
   <canvas id="webgl-canvas"></canvas>
 
   <!-- ============================================================
-       HOME PAGE  (shown by default, hidden when entering portfolio)
+       SHARED TOP NAVIGATION BAR
        ============================================================ -->
-  <div id="page-home">
+  <header id="site-header" class="site-header">
+    <div class="header-inner">
+      <button class="brand-mark" data-nav="home" aria-label="Arka Deb Home">AD.</button>
 
-    <!-- Top-left wordmark -->
-    <div class="home-wordmark">ARKA DEB</div>
-
-    <!-- Top-right nav -->
-    <nav class="home-nav">
-      <button class="home-nav-link active" data-page="home">Home</button>
-      <button class="home-nav-link" data-page="portfolio">Portfolio</button>
-      <button class="home-nav-link" data-page="blog">Blog</button>
-    </nav>
-
-    <!-- Bottom-left hero text (Jay Ransijn style) -->
-    <div class="home-hero-text">
-      <h1 class="home-headline">
-        I write shaders,<br>
-        build engines and<br>
-        render the future.
-      </h1>
-      <p class="home-sub">
-        Graphics &amp; ADAS engineer at Valeo. OpenGL / C++ / GLSL / Unity.<br>
-        Real-time automotive rendering, WebGL, and scalable game systems.
-      </p>
-      <div class="home-pills">
-        <a href="https://www.linkedin.com/in/arkadeb/" target="_blank" rel="noopener" class="home-pill">LinkedIn</a>
-        <a href="https://github.com/mikeAlpha" target="_blank" rel="noopener" class="home-pill">GitHub</a>
-        <a href="mailto:codetilltheend@gmail.com" class="home-pill">Email</a>
-      </div>
-    </div>
-
-    <!-- Right-side portfolio entry button (circle, like the reference) -->
-    <button id="btn-enter-portfolio" class="home-enter-btn" title="Enter 3D Portfolio">
-      <span class="home-enter-arrow">▶</span>
-    </button>
-
-  </div>
-
-  <!-- ============================================================
-       BLOG PAGE (Coming Soon overlay)
-       ============================================================ -->
-  <div id="page-blog" class="page-hidden">
-
-    <div class="home-wordmark">ARKA DEB</div>
-
-    <nav class="home-nav">
-      <button class="home-nav-link" data-page="home">Home</button>
-      <button class="home-nav-link" data-page="portfolio">Portfolio</button>
-      <button class="home-nav-link active" data-page="blog">Blog</button>
-    </nav>
-
-    <div class="home-hero-text">
-      <p class="blog-soon-label">COMING SOON</p>
-      <h1 class="home-headline">
-        Graphics Engineering<br>
-        Deep Dives.
-      </h1>
-      <p class="home-sub">
-        Production breakdowns on automotive safety splines, point-cache<br>
-        garment shaders, mobile cloud ray marching, and engine memory systems.
-      </p>
-      <div class="home-pills">
-        <button class="home-pill" data-page="home">← Home</button>
-        <button class="home-pill" data-page="portfolio">3D Portfolio →</button>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- ============================================================
-       PORTFOLIO OVERLAY  (floats above the 3D canvas)
-       ============================================================ -->
-  <div id="page-portfolio" class="page-hidden">
-
-    <!-- Minimal top bar -->
-    <header id="portfolio-header" class="portfolio-header glass-panel warm-glass">
-      <div class="ph-left">
-        <div class="sun-indicator"></div>
-        <span class="ph-name">Arka Deb</span>
-        <span class="ph-role">Graphics &amp; ADAS Engineer</span>
-      </div>
-
-      <nav class="ph-tabs" id="island-tabs-bar">
-        <button class="nav-tab" data-index="0">🚗 ADAS</button>
-        <button class="nav-tab" data-index="1">⚡ Shaders</button>
-        <button class="nav-tab" data-index="2">🎮 Engine</button>
-        <button class="nav-tab" data-index="3">⚙️ Math</button>
+      <nav class="main-nav" aria-label="Primary Navigation">
+        <button class="nav-link active" data-nav="home">Home</button>
+        <button class="nav-link" data-nav="projects">Projects</button>
+        <button class="nav-link" data-nav="personal">Personal Projects</button>
+        <button class="nav-link" data-nav="about">About</button>
       </nav>
 
-      <div class="ph-right">
-        <nav class="ph-page-nav">
-          <button class="ph-nav-link" data-page="home">Home</button>
-          <button class="ph-nav-link active" data-page="portfolio">Portfolio</button>
-          <button class="ph-nav-link" data-page="blog">Blog</button>
-        </nav>
+      <button id="btn-open-resume" class="btn-resume">
+        Resume <span aria-hidden="true">↗</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       01. HOMEPAGE
+       ============================================================ -->
+  <main id="view-home" class="view-section active">
+    <div class="home-layout">
+      <div class="home-content">
+        <span class="eyebrow-pill">Arka Deb &middot;</span>
+        <h1 class="hero-title">GRAPHICS<br>ENGINEER</h1>
+        <p class="hero-subtitle">Real-time Graphics &middot; Rendering &middot; Visualization</p>
+        <p class="hero-desc">
+          Building interactive visual experiences across graphics programming,
+          game engines and automotive visualization.
+        </p>
+        <div class="hero-actions">
+          <button class="btn-primary" data-nav="projects">
+            View Projects <span aria-hidden="true">&rarr;</span>
+          </button>
+          <button class="btn-secondary" data-nav="about">About Me</button>
+        </div>
       </div>
-    </header>
+
+      <div class="home-canvas-spacer" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       02. PROJECTS
+       ============================================================ -->
+  <section id="view-projects" class="view-section hidden">
+    <div class="page-container">
+      <div class="section-header">
+        <h2 class="page-title">My Projects</h2>
+        <p class="page-subtitle">Production graphics, ADAS visualization, and engine work across my career.</p>
+
+        <div class="filter-pills" id="project-filters" role="tablist" aria-label="Filter projects">
+          <button class="filter-pill active" data-filter="all">All</button>
+          <button class="filter-pill" data-filter="automotive">Automotive</button>
+          <button class="filter-pill" data-filter="shaders">Shaders &amp; WebGL</button>
+          <button class="filter-pill" data-filter="engine">Game Engine</button>
+        </div>
+      </div>
+
+      <div class="projects-grid" id="projects-grid">
+        <!-- Populated dynamically from project catalog in main.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       03. PROJECT DETAILS
+       ============================================================ -->
+  <section id="view-project-detail" class="view-section hidden">
+    <div class="page-container detail-container">
+      <button class="back-link" id="btn-back-to-projects">
+        <span aria-hidden="true">&larr;</span> Back to Projects
+      </button>
+
+      <div id="project-detail-content">
+        <!-- Populated dynamically when a project card is clicked -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       04. PERSONAL PROJECTS
+       ============================================================ -->
+  <section id="view-personal" class="view-section hidden">
+    <div class="page-container">
+      <div class="section-header">
+        <h2 class="page-title">Personal Projects</h2>
+        <p class="page-subtitle">Selected Unity tools, graphics experiments, and games.</p>
+      </div>
+      <div class="personal-grid" id="personal-projects-grid">
+        <!-- Populated dynamically from personalRepos in main.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       05. ABOUT
+       ============================================================ -->
+  <section id="view-about" class="view-section hidden">
+    <div class="page-container about-container">
+      <div class="about-hero">
+        <div class="about-hero-text">
+          <h2 class="page-title">About Me</h2>
+          <p class="about-subtitle">Graphics Engineer &amp; Problem Solver</p>
+          <p class="about-bio">
+            I'm Arka Deb, a graphics and ADAS engineer passionate about real-time rendering,
+            efficient GPU systems, and creating calm, interactive visual experiences — from
+            automotive OpenGL ES safety pipelines at Valeo to WebGL showrooms and Unity MMO engines.
+          </p>
+        </div>
+        <div class="about-landscape-accent" aria-hidden="true">
+          <svg viewBox="0 0 220 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M120 110 L165 38 L210 110 Z" fill="#9fb0a8" />
+            <path d="M165 38 L182 66 L165 60 L152 68 Z" fill="#f6f4ee" />
+            <path d="M10 112 Q85 78 215 108 L215 125 L10 125 Z" fill="#89aa64" />
+            <rect x="64" y="76" width="38" height="26" rx="2" fill="#f3efe6" stroke="#47554e" stroke-width="1.5"/>
+            <path d="M58 78 L83 56 L108 78 Z" fill="#ba5338" />
+            <rect x="78" y="88" width="9" height="14" fill="#6b4b35" />
+            <circle cx="42" cy="86" r="10" fill="#4f7748" />
+            <rect x="40" y="94" width="4" height="10" fill="#6b4b35" />
+            <circle cx="128" cy="84" r="11" fill="#3f663a" />
+            <rect x="126" y="93" width="4" height="11" fill="#6b4b35" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="about-section">
+        <h3 class="about-section-title">Skills</h3>
+        <div class="skills-list">
+          <span class="skill-pill">OpenGL ES</span>
+          <span class="skill-pill">C++</span>
+          <span class="skill-pill">GLSL</span>
+          <span class="skill-pill">Three.js</span>
+          <span class="skill-pill">WebGL</span>
+          <span class="skill-pill">Unity URP</span>
+          <span class="skill-pill">Rendering</span>
+          <span class="skill-pill">Shaders</span>
+          <span class="skill-pill">ADAS / AVM</span>
+          <span class="skill-pill">3D Math &amp; IK</span>
+        </div>
+      </div>
+
+      <div class="about-section">
+        <h3 class="about-section-title">Experience</h3>
+        <div class="timeline">
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="timeline-body">
+              <h4>Graphics &amp; ADAS Engineer &mdash; Valeo</h4>
+              <span class="timeline-date">Automotive OpenGL ES &middot; Present</span>
+              <p>360&deg; elastic safety envelopes, Ackermann steering trajectories, and Surround View (AVM) under ISO 26262 ASIL-B.</p>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="timeline-body">
+              <h4>Senior Developer &amp; Tech Lead &mdash; Bigthinx</h4>
+              <span class="timeline-date">WebGL &amp; Cloth Simulation</span>
+              <p>Led WebGL 3D virtual try-on &amp; point-cache garment shaders for Target (US), Infosys, and Accenture.</p>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="timeline-body">
+              <h4>Game &amp; Engine Programmer &mdash; Tawasol Riyadh</h4>
+              <span class="timeline-date">Unity URP &amp; MMO Systems</span>
+              <p>Client architecture for <em>The Lost House</em> MMO, mobile cloud ray-marching, and 0-GC UniTask tilemap builder.</p>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="timeline-body">
+              <h4>C++ Intern &amp; Engineer &mdash; Robert Bosch</h4>
+              <span class="timeline-date">November 2014 – June 2015 &middot; Bengaluru</span>
+              <p>Built OpenCV AR real estate and Kinect virtual fitting room prototypes in C++.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="about-section">
+        <h3 class="about-section-title">Side Hustle</h3>
+        <article class="project-subcard">
+          <h4>Unity 3D Platformer Course</h4>
+          <p>Created a Unity course covering player controllers, AI, state machines, A* pathfinding, weapon systems, and ML agents. Taught 1,000+ students with a 4.82 average rating.</p>
+          <a class="btn-secondary btn-sm about-course-link" href="https://www.udemy.com/course/3d-platformer-game-using-unity" target="_blank" rel="noopener noreferrer">
+            View Udemy Course ↗
+          </a>
+        </article>
+      </div>
+
+      <div class="about-actions">
+        <button id="btn-about-resume" class="btn-primary">
+          View Resume <span aria-hidden="true">↗</span>
+        </button>
+        <a href="mailto:codetilltheend@gmail.com" class="btn-secondary">Contact Me</a>
+        <a href="https://www.linkedin.com/in/arkadeb/" target="_blank" rel="noopener noreferrer" class="btn-secondary">LinkedIn</a>
+        <a href="https://github.com/mikeAlpha" target="_blank" rel="noopener noreferrer" class="btn-secondary">GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       3D INTERACTIVE WORLD OVERLAY (ADAS Island Demo)
+       ============================================================ -->
+  <div id="view-3d-world" class="view-3d-overlay hidden">
+    <div class="world-top-bar">
+      <button id="btn-exit-3d" class="btn-exit-3d">&larr; Back to Project</button>
+      <div class="world-badge-pill">ADAS Interactive 3D Island</div>
+    </div>
 
     <!-- Telemetry HUD (ADAS only) -->
-    <aside id="telemetry-panel" class="telemetry-panel glass-panel warm-glass hidden">
+    <aside id="telemetry-panel" class="telemetry-panel hidden">
       <div class="telemetry-header">
         <span>VALEO ADAS TELEMETRY</span>
         <span class="view-tag">EMBEDDED SOC</span>
@@ -129,68 +246,85 @@
       <div class="telemetry-row"><span>Draw Calls</span><strong id="stat-drawcalls">--</strong></div>
       <div class="telemetry-row"><span>Triangles</span><strong id="stat-triangles">--</strong></div>
       <div class="telemetry-divider"></div>
-      <div class="telemetry-row"><span>Steering (SAS)</span><strong id="stat-steering-hud" class="highlight-text">0.0°</strong></div>
+      <div class="telemetry-row"><span>Steering (SAS)</span><strong id="stat-steering-hud" class="highlight-text">0.0&deg;</strong></div>
       <div class="telemetry-row"><span>Safety Bubble</span><strong id="stat-bubble-status" class="status-safe">CLEAR</strong></div>
     </aside>
 
-    <!-- World popup menu -->
-    <div id="world-popup-menu" class="world-popup glass-panel warm-glass hidden">
+    <!-- Interactive World Control Card -->
+    <div id="world-popup-menu" class="world-popup hidden">
       <div class="world-popup-header">
-        <div class="world-badge-group">
-          <div class="world-icon" id="world-icon">🚗</div>
-          <div>
-            <div class="world-tag-row">
-              <span class="world-index-badge" id="world-number">WORLD 1 / 4</span>
-              <span class="badge" id="world-tech-badge">Valeo ADAS</span>
-            </div>
-            <h2 id="world-name">Valeo ADAS Graphics World</h2>
-            <span class="world-subtitle" id="world-domain">Automotive OpenGL ES / C++</span>
-          </div>
+        <div>
+          <span class="world-index-badge" id="world-number">ADAS 3D DEMO</span>
+          <h3 id="world-name">Valeo ADAS Graphics World</h3>
+          <span class="world-subtitle" id="world-domain">Automotive OpenGL ES / C++</span>
         </div>
-        <div class="world-header-actions">
-          <button id="btn-back-overview" class="popup-back-btn">&#9664; Overview</button>
-          <button id="btn-popup-close" class="popup-icon-btn close-btn">&times;</button>
-        </div>
+        <button id="btn-popup-close" class="popup-icon-btn" title="Minimize controls">&times;</button>
       </div>
       <div class="world-popup-body" id="world-dynamic-content"></div>
-      <div class="world-popup-footer">
-        <button id="btn-world-prev" class="popup-nav-btn">&#9664; Prev</button>
-        <button id="btn-world-case-study" class="popup-cta-btn">Explore Case Study 📖</button>
-        <button id="btn-world-next" class="popup-nav-btn">Next &#9654;</button>
-      </div>
     </div>
-
-    <!-- Overview hint -->
-    <div id="overview-prompt" class="overview-banner glass-panel warm-glass hidden">
-      <span class="sparkle">✨</span>
-      <span><b>Click any floating island</b> to dive into Arka's graphics engineering worlds</span>
-    </div>
-
-    <!-- Bottom nav bar -->
-    <footer class="footer-navigation" id="portfolio-footer">
-      <div class="carousel-bar glass-panel warm-glass">
-        <button id="btn-prev-island" class="nav-arrow">&#9664; Prev</button>
-        <div class="island-pills">
-          <button class="island-pill" data-index="0"><span class="pill-dot"></span>ADAS @ Valeo</button>
-          <button class="island-pill" data-index="1"><span class="pill-dot"></span>Shaders &amp; WebGL</button>
-          <button class="island-pill" data-index="2"><span class="pill-dot"></span>Engine &amp; MMO</button>
-          <button class="island-pill" data-index="3"><span class="pill-dot"></span>3D Math</button>
-        </div>
-        <button id="btn-next-island" class="nav-arrow">Next &#9654;</button>
-      </div>
-      <div class="interaction-hint">
-        🏝️ <b>Click Island:</b> Dive into World &bull; <b>Scroll:</b> Cycle &bull; <b>Drag:</b> Orbit
-      </div>
-    </footer>
-
   </div>
 
-  <!-- Case Study drawer (shared) -->
-  <div id="experience-drawer" class="drawer">
-    <div class="drawer-backdrop" id="drawer-backdrop"></div>
-    <div class="drawer-content glass-panel warm-glass">
-      <button id="drawer-close" class="drawer-close-btn">&times;</button>
-      <div id="drawer-body"></div>
+  <!-- ============================================================
+       PERSONAL PROJECT VIDEO POPUP
+       ============================================================ -->
+  <div id="video-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+    <div class="modal-card video-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="video-modal-title">Project Demo Video</h2>
+          <p id="video-modal-subtitle">Demo showcase</p>
+        </div>
+        <button id="btn-close-video" class="popup-icon-btn" aria-label="Close Video">&times;</button>
+      </div>
+      <div class="video-player-wrap" id="video-player-wrap">
+        <!-- Populated dynamically when a personal project preview is clicked -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       RESUME MODAL
+       ============================================================ -->
+  <div id="resume-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resume-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="resume-modal-title">Arka Deb</h2>
+          <p>Graphics &amp; ADAS Engineer &middot; OpenGL ES / C++ / GLSL / WebGL / Unity</p>
+        </div>
+        <div class="modal-header-actions">
+          <button id="btn-print-resume" class="btn-secondary btn-sm">Print / Save PDF</button>
+          <button id="btn-close-resume" class="popup-icon-btn" aria-label="Close Resume">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body resume-body">
+        <div class="resume-block">
+          <h4>Core Expertise</h4>
+          <p>Real-time Rendering, OpenGL ES, C++, GLSL/HLSL Shaders, Three.js / WebGL, Automotive ADAS &amp; Surround View (AVM), Unity URP, Volumetric Ray Marching, Inverse Kinematics, Zero-GC Memory Systems.</p>
+        </div>
+        <div class="resume-block">
+          <h4>Experience</h4>
+          <ul>
+            <li><strong>Graphics &amp; ADAS Engineer &mdash; Valeo:</strong> Built 360&deg; rubber-band obstacle envelopes, Ackermann steering guidelines, and AVM parking slot visualizations under ISO 26262 ASIL-B.</li>
+            <li><strong>Senior Developer &amp; Tech Lead &mdash; Bigthinx:</strong> Led WebGL virtual try-on and point-cache garment shader pipelines for Target (US), Infosys, and Accenture.</li>
+            <li><strong>Game &amp; Engine Programmer &mdash; Tawasol Riyadh:</strong> Architected <em>The Lost House</em> MMO client, mobile cloud ray-marching, and 0-GC UniTask tilemap builder.</li>
+            <li><strong>Robert Bosch Intern &amp; Engineer:</strong> Built OpenCV AR real estate and Kinect virtual fitting room prototypes in C++.</li>
+          </ul>
+        </div>
+        <div class="resume-block">
+          <h4>Side Hustle &mdash; Udemy</h4>
+          <p>Unity 3D platformer course covering player controllers, AI, state machines, A* pathfinding, weapon systems, and ML agents. Taught 1,000+ students with a 4.82 average rating.</p>
+          <p><a href="https://www.udemy.com/course/3d-platformer-game-using-unity" target="_blank" rel="noopener noreferrer">View Unity 3D Platformer Course ↗</a></p>
+        </div>
+        <div class="resume-block">
+          <h4>Contact &amp; Links</h4>
+          <p>
+            <a href="mailto:codetilltheend@gmail.com">codetilltheend@gmail.com</a> &middot;
+            <a href="https://www.linkedin.com/in/arkadeb/" target="_blank" rel="noopener noreferrer">linkedin.com/in/arkadeb</a> &middot;
+            <a href="https://github.com/mikeAlpha" target="_blank" rel="noopener noreferrer">github.com/mikeAlpha</a>
+          </p>
+        </div>
+      </div>
     </div>
   </div>
 

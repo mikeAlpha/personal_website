@@ -16,7 +16,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const canvas = document.querySelector('#webgl-canvas');
 const scene = new THREE.Scene();
 
-const skyColor = 0x88c4c0;
+const skyColor = 0xc5deeb;
 scene.background = new THREE.Color(skyColor);
 scene.fog = new THREE.FogExp2(skyColor, 0.012);
 
@@ -55,7 +55,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 0.94;
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -65,8 +65,8 @@ controls.minZoom = 0.5;
 controls.maxZoom = 2.4;
 controls.target.set(0, 0, 0);
 
-// --- 2. WARM SUNLIT LIGHTING ---
-const sunLight = new THREE.DirectionalLight(0xfff3d1, 2.4);
+// --- 2. WARM CALM SUNLIT LIGHTING ---
+const sunLight = new THREE.DirectionalLight(0xffe2b0, 1.65);
 sunLight.position.set(32, 48, 24);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 2048;
@@ -80,10 +80,10 @@ sunLight.shadow.camera.bottom = -28;
 sunLight.shadow.bias = -0.0004;
 scene.add(sunLight);
 
-const ambientLight = new THREE.AmbientLight(0xffeed6, 0.8);
+const ambientLight = new THREE.AmbientLight(0xf2dec0, 0.55);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(0xd4f0f0, 0x6e885d, 0.65);
+const hemiLight = new THREE.HemisphereLight(0xd8dfd2, 0x59664c, 0.45);
 scene.add(hemiLight);
 
 // --- 3. OPTIMIZED SHARED MATERIALS & GEOMETRIES (BATCH REUSE) ---
@@ -367,7 +367,7 @@ function updateSteeringGuidelines(angleDeg) {
 
   const statSteeringHud = document.querySelector('#stat-steering-hud');
   if (statSteeringHud) {
-    statSteeringHud.textContent = `${angleDeg > 0 ? '+' : ''}${angleDeg.toFixed(1)}°`;
+    statSteeringHud.textContent = `${angleDeg > 0 ? '+' : ''}${angleDeg.toFixed(1)}Ã‚Â°`;
   }
 
   const isStraight = Math.abs(angleDeg) < 0.5;
@@ -431,13 +431,53 @@ updateSteeringGuidelines(0);
 
 // Parking Slot
 const parkingSlotsGroup = new THREE.Group();
-const slotLineMat = new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 2 });
-const slotPts = [
-  new THREE.Vector3(-1.2, 0.38, -1.0), new THREE.Vector3(1.2, 0.38, -1.0),
-  new THREE.Vector3(1.2, 0.38, -3.4), new THREE.Vector3(-1.2, 0.38, -3.4),
-  new THREE.Vector3(-1.2, 0.38, -1.0)
+const slotBounds = { minX: 4.35, maxX: 2.05, minZ: 0.1, maxZ: -1.7 };
+const slotCenterX = (slotBounds.minX + slotBounds.maxX) / 2;
+const slotCenterZ = (slotBounds.minZ + slotBounds.maxZ) / 2;
+
+const slotLineMat = new THREE.MeshStandardMaterial({
+  color: 0x10b981,
+  emissive: 0x034e3b,
+  emissiveIntensity: 0.35,
+  roughness: 0.45
+});
+const slotLineWidth = 0.12;
+const slotLineHeight = 0.1;
+const slotLineY = 0.4;
+const slotWidth = slotBounds.maxX - slotBounds.minX;
+const slotDepth = slotBounds.maxZ - slotBounds.minZ;
+const slotEdges = [
+  { size: [slotWidth, slotLineHeight, slotLineWidth], position: [slotCenterX, slotLineY, slotBounds.minZ] },
+  { size: [slotWidth, slotLineHeight, slotLineWidth], position: [slotCenterX, slotLineY, slotBounds.maxZ] },
+  { size: [slotLineWidth, slotLineHeight, slotDepth], position: [slotBounds.minX, slotLineY, slotCenterZ] },
+  { size: [slotLineWidth, slotLineHeight, slotDepth], position: [slotBounds.maxX, slotLineY, slotCenterZ] }
 ];
-parkingSlotsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(slotPts), slotLineMat));
+
+slotEdges.forEach(({ size, position }) => {
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(...size), slotLineMat);
+  edge.position.set(...position);
+  edge.castShadow = true;
+  parkingSlotsGroup.add(edge);
+});
+
+const slotCornerGeometry = new THREE.SphereGeometry(0.14, 12, 8);
+const slotCornerMaterial = new THREE.MeshStandardMaterial({
+  color: 0xfacc15,
+  emissive: 0x854d0e,
+  emissiveIntensity: 0.3
+});
+[
+  [slotBounds.minX, slotBounds.minZ],
+  [slotBounds.maxX, slotBounds.minZ],
+  [slotBounds.maxX, slotBounds.maxZ],
+  [slotBounds.minX, slotBounds.maxZ]
+].forEach(([x, z]) => {
+  const corner = new THREE.Mesh(slotCornerGeometry, slotCornerMaterial);
+  corner.position.set(x, 0.49, z);
+  corner.castShadow = true;
+  parkingSlotsGroup.add(corner);
+});
+
 island0.add(parkingSlotsGroup);
 
 // --- OPTIMIZED RUBBER-BAND ELASTIC PROXIMITY SPLINE ---
@@ -589,7 +629,7 @@ function updateRubberBandSpline() {
 }
 updateRubberBandSpline();
 
-const p1 = createPineTree(0.9); p1.position.set(-3.2, 0.35, 1.8); island0.add(p1);
+// const p1 = createPineTree(0.9); p1.position.set(-3.2, 0.35, 1.8); island0.add(p1);
 const p2 = createPineTree(1.1); p2.position.set(-3.4, 0.35, -1.6); island0.add(p2);
 const p3 = createPineTree(0.8); p3.position.set(3.2, 0.35, 2.0); island0.add(p3);
 
@@ -759,7 +799,7 @@ islandBeacons.push(beacon3);
 const worlds = [
   {
     index: 0,
-    icon: '🚗',
+    icon: 'Ã°Å¸Å¡â€”',
     group: island0,
     name: 'Valeo ADAS Graphics World',
     domain: 'Automotive OpenGL ES / C++ / Embedded GPU',
@@ -767,11 +807,11 @@ const worlds = [
     target: new THREE.Vector3(0, 0.8, 0),
     basePosY: 0,
     bobPhase: 0,
-    description: 'Real-time 360° elastic rubber-band proximity envelope around the vehicle that dynamically squishes when obstacles approach, combined with Ackermann steering trajectory arcs and parking slot demarcations under ASIL-B constraints.'
+    description: 'Real-time 360Ã‚Â° elastic rubber-band proximity envelope around the vehicle that dynamically squishes when obstacles approach, combined with Ackermann steering trajectory arcs and parking slot demarcations under ASIL-B constraints.'
   },
   {
     index: 1,
-    icon: '⚡',
+    icon: 'Ã¢Å¡Â¡',
     group: island1,
     name: 'Shaders & WebGL Systems World',
     domain: 'GLSL / WebGL / C++ OpenGL / Cloth Sim',
@@ -783,7 +823,7 @@ const worlds = [
   },
   {
     index: 2,
-    icon: '🎮',
+    icon: 'Ã°Å¸Å½Â®',
     group: island2,
     name: 'Engine Architecture & Volumetrics World',
     domain: 'Unity URP / Ray Marching / Memory Systems',
@@ -795,7 +835,7 @@ const worlds = [
   },
   {
     index: 3,
-    icon: '⚙️',
+    icon: 'Ã¢Å¡â„¢Ã¯Â¸Â',
     group: island3,
     name: '3D Math, IK & Systems World',
     domain: 'Linear Algebra / Inverse Kinematics / AI Trees',
@@ -846,92 +886,762 @@ createCloud(-22, 2.8, -6, 1.2);
 createCloud(28, 5.0, -18, 1.6);
 createCloud(2, -2.5, 26, 1.5);
 
-// --- 6. OVERVIEW & DIVE-INTO-WORLD CONTROLLERS ---
+
+// --- 6. PROJECT CATALOG & LIGHTWEIGHT 3D MINI-SCENES ---
+const thumbWidth = 480;
+const thumbHeight = 264;
+const thumbRenderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+thumbRenderer.setSize(thumbWidth, thumbHeight, false);
+thumbRenderer.setPixelRatio(1);
+thumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+thumbRenderer.toneMappingExposure = 0.95;
+
+const thumbCamera = new THREE.PerspectiveCamera(40, thumbWidth / thumbHeight, 0.1, 50);
+thumbCamera.position.set(0, 2.2, 4.4);
+thumbCamera.lookAt(0, 0.3, 0);
+
+function createMiniScene(bgHex) {
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(bgHex);
+  const key = new THREE.DirectionalLight(0xffe6bc, 1.6);
+  key.position.set(4, 6, 4);
+  s.add(key);
+  s.add(new THREE.HemisphereLight(0xd8dfd2, 0x55614a, 0.65));
+  return s;
+}
+
+const thumbScenes = {};
+
+// 1. ADAS: simple car + safety ring on road
+(() => {
+  const s = createMiniScene(0xcfd5ca);
+  const road = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.12, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0x4b555c, roughness: 0.9 })
+  );
+  road.position.y = -0.1;
+  s.add(road);
+
+  const pivot = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.42, 1.85),
+    new THREE.MeshStandardMaterial({ color: 0x3b607a, flatShading: true })
+  );
+  body.position.y = 0.28;
+  pivot.add(body);
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.32, 0.95),
+    new THREE.MeshStandardMaterial({ color: 0xbfd4e3, flatShading: true })
+  );
+  cabin.position.set(0, 0.62, -0.05);
+  pivot.add(cabin);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.35, 0.045, 8, 36),
+    new THREE.MeshBasicMaterial({ color: 0x2f857a })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.08;
+  pivot.add(ring);
+  s.add(pivot);
+  thumbScenes.adas = { scene: s, pivot };
+})();
+
+// 2. MMO / Game Dev: tiny low-poly cottage + pine + coin
+(() => {
+  const s = createMiniScene(0xd5d2c4);
+  const pivot = new THREE.Group();
+  const ground = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.85, 1.35, 0.6, 7),
+    new THREE.MeshStandardMaterial({ color: 0x6f9654, flatShading: true })
+  );
+  ground.position.y = -0.2;
+  pivot.add(ground);
+
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(1.0, 0.72, 0.85),
+    new THREE.MeshStandardMaterial({ color: 0xe6e0d4, flatShading: true })
+  );
+  wall.position.set(-0.25, 0.45, 0);
+  pivot.add(wall);
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(0.85, 0.6, 4),
+    new THREE.MeshStandardMaterial({ color: 0xb2563c, flatShading: true })
+  );
+  roof.rotation.y = Math.PI / 4;
+  roof.position.set(-0.25, 1.08, 0);
+  pivot.add(roof);
+
+  const pine = new THREE.Mesh(
+    new THREE.ConeGeometry(0.45, 1.05, 5),
+    new THREE.MeshStandardMaterial({ color: 0x3b633f, flatShading: true })
+  );
+  pine.position.set(0.85, 0.65, -0.2);
+  pivot.add(pine);
+
+  const coin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.26, 0.26, 0.08, 12),
+    new THREE.MeshStandardMaterial({ color: 0xd99b26, metalness: 0.75, roughness: 0.25 })
+  );
+  coin.rotation.z = Math.PI / 2;
+  coin.position.set(0.8, 0.95, 0.75);
+  pivot.add(coin);
+
+  s.add(pivot);
+  thumbScenes.mmo = { scene: s, pivot };
+})();
+
+// 3. Shaders / WebGL: PBR sphere on pedestal
+(() => {
+  const s = createMiniScene(0xc8cecb);
+  const pivot = new THREE.Group();
+  const ped = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.05, 1.15, 0.28, 32),
+    new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.85 })
+  );
+  ped.position.y = -0.3;
+  pivot.add(ped);
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(0.82, 40, 40),
+    new THREE.MeshStandardMaterial({ color: 0xaab5b2, metalness: 0.85, roughness: 0.28 })
+  );
+  sphere.position.y = 0.68;
+  pivot.add(sphere);
+  s.add(pivot);
+  thumbScenes.shaders = { scene: s, pivot };
+})();
+
+// 4. Udemy / 3D Math: rotating torus knot + blocks
+(() => {
+  const s = createMiniScene(0xcfd4cc);
+  const pivot = new THREE.Group();
+  const knot = new THREE.Mesh(
+    new THREE.TorusKnotGeometry(0.62, 0.2, 64, 16),
+    new THREE.MeshStandardMaterial({ color: 0x4b6e58, roughness: 0.4, metalness: 0.35, flatShading: true })
+  );
+  knot.position.y = 0.55;
+  pivot.add(knot);
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 0.2, 1.8),
+    new THREE.MeshStandardMaterial({ color: 0xc2b9a7, flatShading: true })
+  );
+  base.position.y = -0.35;
+  pivot.add(base);
+  s.add(pivot);
+  thumbScenes.udemy = { scene: s, pivot };
+})();
+
+// 5. Freelance AR/VR: low-poly hills + floating cube
+(() => {
+  const s = createMiniScene(0xd4d6c8);
+  const pivot = new THREE.Group();
+  const hill1 = new THREE.Mesh(
+    new THREE.ConeGeometry(1.1, 1.4, 5),
+    new THREE.MeshStandardMaterial({ color: 0x628554, flatShading: true })
+  );
+  hill1.position.set(-0.55, 0.25, -0.2);
+  pivot.add(hill1);
+  const hill2 = new THREE.Mesh(
+    new THREE.ConeGeometry(0.85, 1.1, 5),
+    new THREE.MeshStandardMaterial({ color: 0x486e4a, flatShading: true })
+  );
+  hill2.position.set(0.6, 0.1, 0.2);
+  pivot.add(hill2);
+  const visor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.45, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0x3b4d59, flatShading: true })
+  );
+  visor.position.set(0, 1.05, 0.4);
+  pivot.add(visor);
+  s.add(pivot);
+  thumbScenes.freelance = { scene: s, pivot };
+})();
+
+// 6. Robert Bosch CV / Kinect: wireframe icosahedron
+(() => {
+  const s = createMiniScene(0x3a4649);
+  const pivot = new THREE.Group();
+  const ico = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.95, 1),
+    new THREE.MeshStandardMaterial({ color: 0x8fb3a8, wireframe: true })
+  );
+  ico.position.y = 0.45;
+  pivot.add(ico);
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.45, 0),
+    new THREE.MeshStandardMaterial({ color: 0xd99b4e, flatShading: true })
+  );
+  core.position.y = 0.45;
+  pivot.add(core);
+  s.add(pivot);
+  thumbScenes.bosch = { scene: s, pivot };
+})();
+
+const projectsData = [
+  {
+    id: 'adas-visualization',
+    thumbSceneType: 'adas',
+    worldIndex: 0,
+    demoType: 'island',
+    category: 'automotive',
+    title: 'Valeo — ADAS Visualization',
+    subtitle: 'Automotive OpenGL ES · C++ · Embedded SoC',
+    tags: ['Automotive', 'OpenGL ES', 'C++', 'ASIL-B'],
+    thumbGif: '', // Set to e.g. './assets/gifs/valeo-adas.gif' to show a GIF thumbnail
+    overview:
+      'Real-time visualization system for autonomous and assisted driving at Valeo, featuring 360° elastic obstacle envelopes, dynamic Ackermann steering trajectories, and Around View Monitoring (AVM).',
+    contribution:
+      'Architected the embedded OpenGL ES rendering pipeline and zero-allocation vertex buffer updates to guarantee deterministic 60 FPS performance under ISO 26262 ASIL-B safety constraints.',
+    metrics: [
+      { num: '60 FPS', label: 'Embedded SoC' },
+      { num: '< 16 ms', label: 'Frame Budget' },
+      { num: 'ASIL-B', label: 'ISO 26262' }
+    ],
+    sections: [
+      {
+        title: '360° Elastic Rubber-Band Safety Envelope',
+        description: 'Continuous proximity envelope wrapping around the vehicle perimeter that squishes inward with radial Gaussian falloff and color-shifts from Safe Cyan to Warning Amber and Critical Red.',
+        tags: ['OpenGL ES', 'Elastic Splines', 'Superellipse Math'],
+        videoUrl: ''
+      },
+      {
+        title: 'Ackermann Steering Guidelines (Bicycle Model)',
+        description: 'Real-time dual-tire trajectory prediction ribbon meshes driven by CAN bus steering angle sensor (SAS) data with distance notches.',
+        tags: ['Bicycle Kinematics', 'Bézier Ribbons', 'CAN Bus'],
+        videoUrl: ''
+      },
+      {
+        title: 'Surround View (AVM) & Parking Slot Detection',
+        description: 'Bird’s-eye Around View Monitoring using Inverse Perspective Mapping (IPM) to stitch 4 wide fisheye cameras onto a unified ground plane.',
+        tags: ['IPM', 'Fisheye Unwarping', 'AVM'],
+        videoUrl: ''
+      }
+    ]},
+  {
+    id: 'tawasol-mmo',
+    thumbSceneType: 'mmo',
+    demoType: 'video',
+    category: 'engine',
+    title: 'Tawasol Riyadh — The Lost House MMO',
+    subtitle: 'Lead Software Engineer (Unity) · 03 2023 – Present · Riyadh',
+    tags: ['Unity URP', 'MMO', 'Ray Marching', 'AWS'],
+    showVideoButton: true,
+    videoUrl: '',
+    thumbGif: '', // Set to e.g. './assets/gifs/tawasol-mmo.gif' to show a GIF thumbnail
+    overview:
+      'Designed and led scalable Unity client architecture for a large-scale mobile MMO game, combining real-time WebSocket synchronization, custom editor tooling, AWS cloud integration, and mobile-optimized shaders.',
+    contribution:
+      'Led cross-functional frontend/backend architecture, built zero-GC procedural tilemap and map editor tools, implemented mobile cloud ray-marching shaders, and automated remote CI/CD builds.',
+    metrics: [
+      { num: '0 GC Alloc', label: 'UniTask Tilemap' },
+      { num: 'MMO Scale', label: 'WebSocket Sync' },
+      { num: 'AWS + CI/CD', label: 'Lambda & S3' }
+    ],
+    sections: [
+      {
+        title: 'Scalable MMO Architecture & WebSocket Live Event Sync',
+        description: 'Implemented JSON-based frontend/backend contracts, WebSocket real-time event handling, and live event streaming to synchronize player movements during map zooming and panning.',
+        tags: ['WebSockets', 'Live Event Streaming', 'JSON Architecture'],
+        videoUrl: ''
+      },
+      {
+        title: 'Custom Map Editor & Zero-GC Tilemap Building System',
+        description: 'Created a Unity Editor Map Tool syncing map data with backend servers and a drag-and-drop Unity Tilemap building system using UniTask for zero GC allocations.',
+        tags: ['Unity Editor Tool', 'UniTask', 'Tilemap Grid'],
+        videoUrl: ''
+      },
+      {
+        title: 'Mobile Cloud Ray Marching, Dissolve & Isometric 2D-in-3D',
+        description: 'Implemented mobile-optimized volumetric cloud ray-marching shaders, dissolve effects, dynamic fog, and high-resolution isometric 2D building sprites sorted in 3D.',
+        tags: ['Ray Marching', 'HLSL', 'Isometric 2D/3D'],
+        videoUrl: ''
+      },
+      {
+        title: 'CI/CD Custom Build Tool, AWS Lambda/S3 & Figma-to-Unity',
+        description: 'Built automated remote CI/CD build tools, AWS Lambda translation functions, S3 Addressables/log storage, Excel-to-JSON converters, and Figma-to-Unity UI plugins.',
+        tags: ['CI/CD', 'AWS Lambda & S3', 'Figma Plugin'],
+        videoUrl: ''
+      }
+    ]},
+  {
+    id: 'bigthinx-webgl',
+    thumbSceneType: 'shaders',
+    demoType: 'video',
+    category: 'shaders',
+    title: 'Bigthinx — WebGL Try-On & Shaders',
+    subtitle: 'Senior Developer / Tech Lead (C++ & C#) · 03 2021 – 03 2023 · Bengaluru',
+    tags: ['WebGL', 'GLSL', 'OpenGL', 'GLTF/GLB'],
+    thumbGif: '', // Set to e.g. './assets/gifs/bigthinx-tryon.gif' to show a GIF thumbnail
+    overview:
+      'Led development of WebGL virtual try-on applications and HDR virtual showrooms for enterprise clients including Target (US), Infosys, and Accenture.',
+    contribution:
+      'Architected modular garment handling, custom GLTF/GLB serializers, cloth simulation editors in OpenGL/WebGL, and point-cache shaders eliminating z-tearing on animated avatars.',
+    metrics: [
+      { num: 'Target US', label: 'Enterprise Client' },
+      { num: '0 Tearing', label: 'Point-Cache Shader' },
+      { num: 'GLTF/GLB', label: 'Custom Serializer' }
+    ],
+    sections: [
+      {
+        title: 'Target (US) WebGL Virtual Try-On & HDR Showrooms',
+        description: 'Led WebGL virtual try-on apps and Virtual Showrooms using 2D sprite frames in HDR environments with modular garment handling for Target (US), Infosys, and Accenture.',
+        tags: ['WebGL', 'HDR Environments', 'Target US'],
+        videoUrl: ''
+      },
+      {
+        title: 'Point-Cache Garment Shaders (Z-Tearing Elimination)',
+        description: 'Authored custom shaders for point-cache animated garments to synchronize vertex positions with skeletal body movements and eliminate z-tearing artifacts.',
+        tags: ['GLSL', 'Point Cache', 'Z-Fighting Fix'],
+        videoUrl: ''
+      },
+      {
+        title: 'OpenGL/WebGL Cloth Sim Editor & GLTF/GLB Serializer',
+        description: 'Built custom GLB/GLTF serializers in Unity and an OpenGL/WebGL editor tool with real-time cloth simulation, paired with Flask AI sizing APIs and Firebase.',
+        tags: ['Cloth Simulation', 'OpenGL/WebGL', 'Flask & Firebase'],
+        videoUrl: ''
+      }
+    ]},
+  {
+    id: 'freelance-ar-vr',
+    thumbSceneType: 'freelance',
+    demoType: 'video',
+    category: 'engine',
+    title: 'Freelance — Multiplayer, VR & AR Apps',
+    subtitle: 'Triumb Tech · Homeboxx AR · Paperboat · 10i · 2015 – 2019',
+    tags: ['Multiplayer', 'VR (Oculus/Vive)', 'AR', 'PCG'],
+    thumbGif: '', // Set to e.g. './assets/gifs/freelance-ar-vr.gif' to show a GIF thumbnail
+    overview:
+      'Delivered multiplayer shooter systems, VR builds for Oculus Go & HTC Vive, procedural AR interior design platforms, and interactive AR brand experiences.',
+    contribution:
+      'Built AI behavior trees, enemy wave spawners, directional audio, PCG tile backends, and real-time AR object editing across multiple client engagements.',
+    metrics: [
+      { num: '4+ Years', label: 'Client Delivery' },
+      { num: 'VR & AR', label: 'Oculus / Vive / Mobile' },
+      { num: 'PCG + AI', label: 'Shaders & Trees' }
+    ],
+    sections: [
+      {
+        title: 'Triumb Tech — TPS/FPS Multiplayer, VR & SplatMap Shaders',
+        description: 'Third/First-person multiplayer shooter with AI behavior trees, wave spawning, Blend Tree animations, Aim Assist, PUBG-style directional audio, Oculus Go/HTC Vive VR builds, and SplatMap terrain shaders.',
+        tags: ['FPS/TPS', 'Oculus Go / Vive', 'SplatMap Shaders'],
+        videoUrl: ''
+      },
+      {
+        title: 'Homeboxx AR — PCG Backend & Real-Time Furniture Editing',
+        description: 'Procedural Content Generation (PCG) backend generating grid tiles/walls plus real-time AR placement and editing of virtual furniture.',
+        tags: ['AR', 'PCG Algorithm', 'Real-Time Editing'],
+        videoUrl: ''
+      },
+      {
+        title: 'Paperboat & 10i — Wrapper AR, Storytelling & E-Commerce',
+        description: 'AR wrapper scanner displaying animated 3D content, interactive children’s paint & storytelling app, and AR e-commerce shopping platform.',
+        tags: ['AR Scanner', '3D Animation', 'E-Commerce AR'],
+        videoUrl: ''
+      }
+    ]},
+  {
+    id: 'robert-bosch-cv',
+    thumbSceneType: 'bosch',
+    demoType: 'video',
+    category: 'shaders',
+    title: 'Robert Bosch — C++ AR & Kinect',
+    subtitle: 'Intern & Engineer (C++) · 11 2014 – 06 2015 · Bengaluru',
+    tags: ['C++', 'OpenCV', 'Xbox Kinect', 'AR'],
+    thumbGif: '', // Set to e.g. './assets/gifs/bosch-kinect.gif' to show a GIF thumbnail
+    overview:
+      'Foundational C++ computer vision engineering at Robert Bosch, building marker-based Augmented Reality for real estate and a real-time Kinect virtual fitting room.',
+    contribution:
+      'Implemented OpenCV physical marker tracking for 3D apartment layouts and Xbox Kinect skeletal body tracking for real-time virtual garment overlay.',
+    metrics: [
+      { num: 'C++', label: 'Core Runtime' },
+      { num: 'OpenCV', label: 'Marker AR' },
+      { num: 'Kinect', label: 'Body Tracking' }
+    ],
+    sections: [
+      {
+        title: 'Marker-Based AR for Real Estate Sellers (OpenCV)',
+        description: 'Scanned physical markers via OpenCV in C++ to project interactive 3D apartment layouts into real-world environments.',
+        tags: ['OpenCV', 'C++', 'Marker Tracking'],
+        showVideoButton: true,
+        videoUrl: ''
+      },
+      {
+        title: 'Xbox Kinect Real-Time Virtual Fitting Room',
+        description: 'Tracked user body skeletons in real time with Xbox Kinect to overlay virtual garments accurately onto moving shoppers.',
+        tags: ['Xbox Kinect', 'Skeleton Tracking', '3D Overlay'],
+        showVideoButton: true,
+        videoUrl: ''
+      }
+    ]}
+];
+
+const personalRepos = [
+  {
+    id: 'garment-bone-combiner',
+    title: 'Garment Customiser',
+    desc: 'Garment customiser using the bone-combiner technique.',
+    repoUrl: 'https://github.com/mikeAlpha/GarmentCustomiserUnityByCombiningBones',
+    videoUrl: ''
+  },
+  {
+    id: 'cloud-ray-marching',
+    title: 'Interactive Cloud Ray Marching',
+    desc: 'Interactive cloud system for low-poly games.',
+    repoUrl: 'https://github.com/mikeAlpha/Interactive-Cloud-System-for-low-poly-games',
+    videoUrl: ''
+  },
+  {
+    id: 'tilemap-builder',
+    title: 'Procedural Map Builder',
+    desc: 'Procedural map builder tool for 2D tilemaps using UniTask to reduce garbage collection.',
+    repoUrl: 'https://github.com/mikeAlpha/MapBuilderForTilemap',
+    videoUrl: ''
+  },
+  {
+    id: 'fps-ik-controller',
+    title: 'FPS Controller',
+    desc: 'FPS controller built from scratch with an inventory system, weapon sway, recoil, and custom IK.',
+    repoUrl: 'https://github.com/mikeAlpha/fps_controller',
+    videoUrl: ''
+  },
+  {
+    id: 'behaviour-tree',
+    title: 'Custom Behaviour Tree',
+    desc: 'Rule-based AI behaviour tree with a node editor.',
+    repoUrl: 'https://github.com/mikeAlpha/BehaviourTree',
+    videoUrl: ''
+  },
+  {
+    id: 'a-star-pathfinding',
+    title: 'A* Pathfinding',
+    desc: 'A* pathfinding implementation for game AI.',
+    repoUrl: 'https://github.com/mikeAlpha/AIML',
+    videoUrl: ''
+  },
+  {
+    id: 'game-server-rts',
+    title: 'Game Server RTS',
+    desc: 'Socket-based game server for real-time strategy game networking.',
+    repoUrl: 'https://github.com/mikeAlpha/game_server_rts',
+    videoUrl: ''
+  },
+  {
+    id: 'farm-traffic',
+    title: 'Farm Traffic',
+    desc: 'Hyper-casual game inspired by Traffic Escape.',
+    repoUrl: 'https://github.com/mikeAlpha/FarmTraffic',
+    videoUrl: ''
+  },
+  {
+    id: 'wildlife-management',
+    title: 'Wildlife Management',
+    desc: 'An ongoing wildlife management game project.',
+    repoUrl: 'https://github.com/mikeAlpha/WildlifeManagement',
+    videoUrl: ''
+  },
+  {
+    id: 'chef-simulator',
+    title: 'Chef Simulator',
+    desc: 'A chef simulator game.',
+    repoUrl: 'https://github.com/mikeAlpha/ChefSimulator',
+    videoUrl: ''
+  },
+  {
+    id: 'room-traversal',
+    title: 'Room Traversal',
+    desc: '2D game based on node and graph traversal using Unity and Node.js.',
+    repoUrl: 'https://github.com/mikeAlpha/RoomTraversal',
+    videoUrl: ''
+  }
+];
+
+function renderPersonalGrid() {
+  const grid = document.querySelector('#personal-projects-grid');
+  if (!grid) return;
+
+  grid.innerHTML = personalRepos.map((repo) => `
+    <div class="personal-card" data-repo-id="${repo.id}">
+      <button class="personal-project-preview" type="button" data-repo-id="${repo.id}" aria-label="Open ${repo.title} video preview">
+        <span class="personal-project-play-icon" aria-hidden="true">&#9654;</span>
+        <span>Open video preview</span>
+      </button>
+      <div class="personal-card-body">
+        <h3>${repo.title}</h3>
+        <p>${repo.desc}</p>
+        <div class="personal-card-actions">
+          <a href="${repo.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm">
+            GitHub ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.personal-project-preview').forEach((button) => {
+    const repo = personalRepos.find((item) => item.id === button.dataset.repoId);
+    if (!repo) return;
+    button.addEventListener('click', () => {
+      openVideoModal({ title: repo.title, subtitle: 'Personal Project', videoUrl: repo.videoUrl });
+    });
+  });
+}
+
+
+// --- 7. NAVIGATION & 5-STEP FLOW CONTROLLER ---
+let currentView = 'home';
+let activeFilter = 'all';
+let activeProjectId = projectsData[0].id;
 let currentWorldIndex = 0;
+
 let targetLookAt = new THREE.Vector3(0, 0, 0);
 let targetCamPos = overviewOffset.clone();
 let isTransitioning = false;
-let lastScrollTime = 0;
+let homeHoverX = 0;
+let homeHoverY = 0;
+const homeIslandIndex = 2; // Calm cottage & waterfall island (not ADAS)
+const homeIslandTarget = worlds[homeIslandIndex].target;
+const homeBaseCamPos = new THREE.Vector3(
+  homeIslandTarget.x + overviewOffset.x * 0.56 - 2.6,
+  homeIslandTarget.y + overviewOffset.y * 0.56,
+  homeIslandTarget.z + overviewOffset.z * 0.56
+);
 
-// Grab persistent UI references (these always exist in DOM)
-const worldPopupMenu = document.querySelector('#world-popup-menu');
-const overviewPrompt = document.querySelector('#overview-prompt');
+const viewEls = {
+  home: document.querySelector('#view-home'),
+  projects: document.querySelector('#view-projects'),
+  'project-detail': document.querySelector('#view-project-detail'),
+  personal: document.querySelector('#view-personal'),
+  about: document.querySelector('#view-about'),
+  '3d-world': document.querySelector('#view-3d-world')
+};
+
+const siteHeader = document.querySelector('#site-header');
 const telemetryPanel = document.querySelector('#telemetry-panel');
+const worldPopupMenu = document.querySelector('#world-popup-menu');
 
-let currentPage = 'home';
+function switchPage(viewName, options = {}) {
+  currentView = viewName;
 
-// ── PAGE SWITCHER ──────────────────────────────────────────
-function switchPage(pageName, diveIndex = null) {
-  currentPage = pageName;
-
-  const pageHome    = document.querySelector('#page-home');
-  const pageBlog    = document.querySelector('#page-blog');
-  const pagePortfolio = document.querySelector('#page-portfolio');
-  const footerNav   = document.querySelector('#portfolio-footer');
-
-  // Update all nav buttons across both home-nav and ph-page-nav
-  document.querySelectorAll('[data-page]').forEach((el) => {
-    if (el.tagName === 'BUTTON') {
-      el.classList.toggle('active', el.dataset.page === pageName);
-    }
+  // Show/hide views
+  Object.entries(viewEls).forEach(([key, el]) => {
+    if (!el) return;
+    const isTarget = key === viewName;
+    el.classList.toggle('hidden', !isTarget);
+    el.classList.toggle('active', isTarget);
   });
 
-  if (pageName === 'home') {
-    pageHome?.classList.remove('page-hidden');
-    pageBlog?.classList.add('page-hidden');
-    pagePortfolio?.classList.add('page-hidden');
-    // Hide all portfolio UI
-    if (worldPopupMenu) { worldPopupMenu.classList.remove('open'); worldPopupMenu.classList.add('hidden'); }
-    if (telemetryPanel) { telemetryPanel.classList.remove('open'); telemetryPanel.classList.add('hidden'); }
-    if (overviewPrompt) overviewPrompt.classList.add('hidden');
-    if (footerNav) footerNav.classList.add('hidden');
-    // Reset camera to distant overview
-    _returnToOverview(34.0);
+  // Top nav visibility & active highlight
+  if (siteHeader) {
+    siteHeader.classList.toggle('hidden', viewName === '3d-world');
+  }
+  const navHighlight = viewName === 'project-detail' || viewName === '3d-world' ? 'projects' : viewName;
+  document.querySelectorAll('.nav-link').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.nav === navHighlight);
+  });
 
-  } else if (pageName === 'portfolio') {
-    pageHome?.classList.add('page-hidden');
-    pageBlog?.classList.add('page-hidden');
-    pagePortfolio?.classList.remove('page-hidden');
-    if (footerNav) footerNav.classList.remove('hidden');
+  // Main 3D canvas visibility
+  const showMainCanvas = viewName === 'home' || viewName === '3d-world';
+  document.body.classList.toggle('canvas-hidden', !showMainCanvas);
 
-    if (diveIndex !== null) {
-      diveIntoWorld(diveIndex);
-    } else {
-      returnToOverview(); // shows overview-prompt + resets camera
-    }
-
-  } else if (pageName === 'blog') {
-    pageHome?.classList.add('page-hidden');
-    pageBlog?.classList.remove('page-hidden');
-    pagePortfolio?.classList.add('page-hidden');
-    if (worldPopupMenu) { worldPopupMenu.classList.remove('open'); worldPopupMenu.classList.add('hidden'); }
-    if (telemetryPanel) { telemetryPanel.classList.remove('open'); telemetryPanel.classList.add('hidden'); }
-    if (overviewPrompt) overviewPrompt.classList.add('hidden');
-    if (footerNav) footerNav.classList.add('hidden');
-    _returnToOverview(34.0);
+  if (viewName === 'home') {
+    isOverviewMode = true;
+    targetFrustum = 18.0;
+    targetLookAt.set(homeIslandTarget.x - 2.6, homeIslandTarget.y + 0.4, homeIslandTarget.z);
+    targetCamPos.copy(homeBaseCamPos);
+    isTransitioning = true;
+    // Show only the calm cottage island on Homepage (not ADAS), no beacons, no orbit/zoom
+    worlds.forEach((w, idx) => (w.group.visible = idx === homeIslandIndex));
+    islandBeacons.forEach((b) => (b.group.visible = false));
+    controls.enabled = false;
+    controls.enableZoom = false;
+    controls.enableRotate = false;
+    controls.enablePan = false;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  } else if (viewName === 'projects') {
+    controls.enabled = false;
+    renderProjectsGrid();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (viewName === 'project-detail') {
+    controls.enabled = false;
+    if (options.projectId) activeProjectId = options.projectId;
+    renderProjectDetail(activeProjectId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (viewName === 'personal') {
+    controls.enabled = false;
+    renderPersonalGrid();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (viewName === 'about') {
+    controls.enabled = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (viewName === '3d-world') {
+    // Keep the 3D island experience exclusively for ADAS (Island 0)
+    worlds.forEach((w, idx) => (w.group.visible = idx === 0));
+    islandBeacons.forEach((b) => (b.group.visible = false));
+    controls.enabled = true;
+    controls.enableZoom = true;
+    controls.enableRotate = true;
+    controls.enablePan = true;
+    diveIntoWorld(0);
   }
 }
 
-// Internal camera reset — does NOT touch page visibility
-function _returnToOverview(customFrustum = overviewFrustum) {
-  isOverviewMode = true;
-  targetFrustum = customFrustum;
-  targetLookAt.set(0, 0, 0);
-  targetCamPos.copy(overviewOffset);
-  isTransitioning = true;
-  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.island-pill').forEach(p => p.classList.remove('active'));
-  islandBeacons.forEach(b => b.group.visible = true);
+// --- 8. PROJECTS GRID & DETAIL RENDERING ---
+function renderProjectThumbnail(p) {
+  if (p.thumbGif) {
+    return `<img src="${p.thumbGif}" alt="${p.title} preview" loading="lazy" />`;
+  }
+  return `<canvas class="thumb-3d-canvas" data-scene="${p.thumbSceneType || 'adas'}" width="${thumbWidth}" height="${thumbHeight}"></canvas>`;
 }
 
-// Public "back to overview" (stays in portfolio, hides popup)
-function returnToOverview() {
-  if (worldPopupMenu) { worldPopupMenu.classList.remove('open'); worldPopupMenu.classList.add('hidden'); }
-  if (telemetryPanel) { telemetryPanel.classList.remove('open'); telemetryPanel.classList.add('hidden'); }
-  if (overviewPrompt) overviewPrompt.classList.remove('hidden');
-  _returnToOverview();
+function renderProjectsGrid() {
+  const grid = document.querySelector('#projects-grid');
+  if (!grid) return;
+
+  const filtered =
+    activeFilter === 'all'
+      ? projectsData
+      : projectsData.filter((p) => p.category === activeFilter);
+
+  grid.innerHTML = filtered
+    .map(
+      (p) => `
+      <article class="project-card" data-project-id="${p.id}" tabindex="0" role="button">
+        <div class="project-thumb">${renderProjectThumbnail(p)}</div>
+        <div class="project-card-body">
+          <span class="project-card-meta">${p.subtitle}</span>
+          <h3 class="project-card-title">${p.title}</h3>
+          <div class="project-card-footer">
+            <div class="tag-row">
+              ${p.tags.slice(0, 3).map((t) => `<span class="tech-pill">${t}</span>`).join('')}
+            </div>
+            <span class="card-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+        </div>
+      </article>
+    `
+    )
+    .join('');
+
+  grid.querySelectorAll('.project-card').forEach((card) => {
+    const openDetail = () => switchPage('project-detail', { projectId: card.dataset.projectId });
+    card.addEventListener('click', openDetail);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openDetail();
+      }
+    });
+  });
 }
 
+function renderProjectDetail(projectId) {
+  const container = document.querySelector('#project-detail-content');
+  if (!container) return;
+  const p = projectsData.find((item) => item.id === projectId) || projectsData[0];
+  activeProjectId = p.id;
+
+  container.innerHTML = `
+    <div class="detail-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+      <div>
+        <h2 class="page-title">${p.title}</h2>
+        <p class="detail-category">${p.subtitle}</p>
+      </div>
+      ${
+        p.demoType === 'island'
+          ? `<button id="btn-launch-project-demo-top" class="btn-primary">
+              &#9654; Launch Demo
+            </button>`
+          : ''
+      }
+    </div>
+
+    <div class="detail-hero-banner">${renderProjectThumbnail(p)}</div>
+
+    <div class="detail-metrics">
+      ${p.metrics
+        .map(
+          (m) => `
+        <div class="metric-box">
+          <strong>${m.num}</strong>
+          <span>${m.label}</span>
+        </div>`
+        )
+        .join('')}
+    </div>
+
+    <div class="detail-section">
+      <h3>Overview</h3>
+      <p>${p.overview}</p>
+    </div>
+
+    <div class="detail-section">
+      <h3>My Contribution</h3>
+      <p>${p.contribution}</p>
+    </div>
+
+    <div class="detail-section">
+      <h3>Technical Modules</h3>
+      <div class="project-sections-list">
+        ${(p.sections || [])
+          .map(
+            (sec, sIdx) => `
+          <div class="project-subcard">
+            <div class="project-subcard-top">
+              <h4>${sec.title}</h4>
+              ${sec.showVideoButton ? `<button class="btn-watch-video" type="button" data-video-url="${sec.videoUrl}" data-video-title="${sec.title}" data-project-title="${p.title}">&#9654; Watch Video</button>` : ''}
+            </div>
+            <p>${sec.description}</p>
+            <div class="tag-row">
+              ${(sec.tags || []).map((t) => `<span class="tech-pill">${t}</span>`).join('')}
+            </div>
+          </div>`
+          )
+          .join('')}
+      </div>
+    </div>
+
+
+
+    ${
+      p.demoType === 'island'
+        ? `<button id="btn-launch-project-demo" class="btn-primary btn-launch-demo">
+            &#9654; Launch Demo
+          </button>`
+        : ''
+    }
+    ${
+      p.showVideoButton
+        ? `<button id="btn-watch-project-video" class="btn-primary btn-launch-demo">
+            &#9654; Watch Video
+          </button>`
+        : ''
+    }
+  `;
+
+
+
+  const launchBtn = document.querySelector('#btn-launch-project-demo');
+  const launchTopBtn = document.querySelector('#btn-launch-project-demo-top');
+  const projectVideoBtn = document.querySelector('#btn-watch-project-video');
+  const launchAdas = () => switchPage('3d-world', { worldIndex: 0 });
+  if (launchBtn) launchBtn.addEventListener('click', launchAdas);
+  if (launchTopBtn) launchTopBtn.addEventListener('click', launchAdas);
+  if (projectVideoBtn) {
+    projectVideoBtn.addEventListener('click', () => {
+      openVideoModal({ title: p.title, subtitle: p.subtitle, videoUrl: p.videoUrl });
+    });
+  }
+  container.querySelectorAll('.btn-watch-video').forEach((button) => {
+    button.addEventListener('click', () => {
+      openVideoModal({
+        title: button.dataset.videoTitle,
+        subtitle: button.dataset.projectTitle,
+        videoUrl: button.dataset.videoUrl
+      });
+    });
+  });
+}
+
+// --- 9. 3D WORLD DEMO OVERLAY CONTROLLERS ---
 function diveIntoWorld(index) {
   const newIndex = ((index % worlds.length) + worlds.length) % worlds.length;
   currentWorldIndex = newIndex;
@@ -943,408 +1653,223 @@ function diveIntoWorld(index) {
   targetCamPos.copy(activeWorld.target).add(isoOffset);
   isTransitioning = true;
 
-  if (overviewPrompt) overviewPrompt.classList.add('hidden');
-
-  // TELEMETRY PANEL IS ONLY SHOWN WHEN ADAS IS ENABLED (WORLD 0)
   if (telemetryPanel) {
-    if (newIndex === 0) {
-      telemetryPanel.classList.remove('hidden');
-      telemetryPanel.classList.add('open');
-    } else {
-      telemetryPanel.classList.remove('open');
-      telemetryPanel.classList.add('hidden');
-    }
+    telemetryPanel.classList.toggle('hidden', newIndex !== 0);
   }
 
-  document.querySelectorAll('.nav-tab').forEach((tab) => {
-    tab.classList.toggle('active', parseInt(tab.dataset.index) === newIndex);
-  });
-  document.querySelectorAll('.island-pill').forEach((pill) => {
-    pill.classList.toggle('active', parseInt(pill.dataset.index) === newIndex);
+  document.querySelectorAll('.world-tab-btn').forEach((tab) => {
+    tab.classList.toggle('active', parseInt(tab.dataset.index, 10) === newIndex);
   });
 
-  islandBeacons.forEach((b, i) => b.group.visible = i !== newIndex);
-
+  islandBeacons.forEach((b, i) => (b.group.visible = i !== newIndex));
   renderWorldPopupMenu(activeWorld);
 }
 
 function renderWorldPopupMenu(world) {
-  document.querySelector('#world-icon').textContent = world.icon;
-  document.querySelector('#world-number').textContent = `WORLD ${world.index + 1} / 4`;
-  document.querySelector('#world-tech-badge').textContent = world.badge;
-  document.querySelector('#world-name').textContent = world.name;
-  document.querySelector('#world-domain').textContent = world.domain;
+  const numEl = document.querySelector('#world-number');
+  const nameEl = document.querySelector('#world-name');
+  const domEl = document.querySelector('#world-domain');
+  const bodyEl = document.querySelector('#world-dynamic-content');
+  if (!bodyEl) return;
 
-  const contentContainer = document.querySelector('#world-dynamic-content');
-  if (!contentContainer) return;
+  if (numEl) numEl.textContent = `WORLD ${world.index + 1} / 4`;
+  if (nameEl) nameEl.textContent = world.name;
+  if (domEl) domEl.textContent = world.domain;
 
-  let html = `<div class="world-desc-card">${world.description}</div>`;
+  let html = `<p>${world.description}</p>`;
 
   if (world.index === 0) {
+    const deg = Math.round(THREE.MathUtils.radToDeg(obstacleAngleRad)) % 360;
     html += `
-      <span class="section-label">🫧 Rubber-Band Proximity Controls</span>
-      
-      <div class="control-group">
+      <div class="world-control-group">
         <label for="obstacle-orbit-slider">
-          <span>Obstacle Angle around Car:</span>
-          <span id="obstacle-orbit-val" class="highlight">${Math.round(THREE.MathUtils.radToDeg(obstacleAngleRad)) % 360}°</span>
+          <span>Obstacle Angle</span>
+          <span id="obstacle-orbit-val">${deg}&deg;</span>
         </label>
-        <div class="slider-wrapper">
-          <input type="range" id="obstacle-orbit-slider" min="0" max="360" value="${Math.round(THREE.MathUtils.radToDeg(obstacleAngleRad)) % 360}" step="1" />
-        </div>
-        <small class="hint">Slide to push the rubber band inward at any angle</small>
+        <input type="range" id="obstacle-orbit-slider" min="0" max="360" value="${deg}" step="1" />
       </div>
-
-      <div class="control-group">
+      <div class="world-control-group">
         <label for="obstacle-dist-slider">
-          <span>Proximity Penetration:</span>
-          <span id="obstacle-dist-val" class="highlight">Squished</span>
+          <span>Proximity Penetration</span>
+          <span id="obstacle-dist-val">Squished</span>
         </label>
-        <div class="slider-wrapper">
-          <input type="range" id="obstacle-dist-slider" min="12" max="38" value="${Math.round(obstacleDistance * 10)}" step="1" />
-        </div>
+        <input type="range" id="obstacle-dist-slider" min="12" max="38" value="${Math.round(obstacleDistance * 10)}" step="1" />
       </div>
-
-      <span class="section-label" style="margin-top: 10px;">📐 Dynamic Steering Guidelines</span>
-      <div class="control-group">
+      <div class="world-control-group">
         <label for="steering-slider">
-          <span>Ackermann Steering Angle:</span>
-          <span id="steering-val" class="highlight">${currentSteeringAngle}°</span>
+          <span>Steering Angle (A / D)</span>
+          <span id="steering-val">${currentSteeringAngle}&deg;</span>
         </label>
-        <div class="slider-wrapper">
-          <input type="range" id="steering-slider" min="-35" max="35" value="${currentSteeringAngle}" step="1" />
-          <button id="btn-recenter" class="icon-btn" title="Center Steering">⟲</button>
-        </div>
-        <small class="hint">Use A / D or arrow keys to steer</small>
-      </div>
-
-      <div class="toggles-row">
-        <label class="toggle-label">
-          <input type="checkbox" id="toggle-telemetry" checked />
-          <span>Show Live Engine Telemetry Panel</span>
-        </label>
-        <label class="toggle-label">
-          <input type="checkbox" id="toggle-autopatrol" ${isAutoPatrol ? 'checked' : ''} />
-          <span>Auto-Patrol Obstacle (Live Continuous Squish)</span>
-        </label>
-        <label class="toggle-label">
-          <input type="checkbox" id="toggle-rubberband" ${rubberBandGroup.visible ? 'checked' : ''} />
-          <span>Rubber-Band Safety Envelope</span>
-        </label>
-        <label class="toggle-label">
-          <input type="checkbox" id="toggle-slots" ${parkingSlotsGroup.visible ? 'checked' : ''} />
-          <span>Parking Slot Demarcation</span>
-        </label>
-      </div>
-
-      <div class="control-group" style="margin-top: 10px;">
-        <label>Valeo ADAS Embedded Graphics:</label>
-        <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
-          <li><b>Automotive SoC:</b> Real-time OpenGL ES pipelines running under ISO 26262 ASIL-B safety standards.</li>
-          <li><b>Elastic Spline Squish:</b> 360° safety envelope with Gaussian radial indentation upon obstacle proximity.</li>
-          <li><b>Ackermann Kinematics:</b> Dynamic Bézier ribbon trajectory projected from CAN bus steering angle (SAS).</li>
-          <li><b>Surround View (AVM):</b> Inverse Perspective Mapping (IPM) unwarping 4 fisheye cameras with slot detection.</li>
-        </ul>
+        <input type="range" id="steering-slider" min="-35" max="35" value="${currentSteeringAngle}" step="1" />
       </div>
     `;
   } else if (world.index === 1) {
     html += `
-      <span class="section-label">✨ PBR Shader Material Lab</span>
-      <div class="control-group">
-        <label>Crystal Material Mode:</label>
-        <div class="btn-group">
-          <button class="mode-btn ${!crystalMat.wireframe ? 'active' : ''}" id="btn-mat-pbr">Metallic PBR</button>
-          <button class="mode-btn ${crystalMat.wireframe ? 'active' : ''}" id="btn-mat-crystal">Wireframe Pass</button>
-        </div>
-      </div>
-
-      <div class="control-group" style="margin-top: 10px;">
-        <label>Graphics Engineering Highlights:</label>
-        <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
-          <li><b>Target (US) Virtual Try-On:</b> Tech lead for WebGL showrooms with 2D sprite frames in HDR environments.</li>
-          <li><b>Point Cache Garment Shaders:</b> Authored custom shaders eliminating z-tearing on dynamic body avatars.</li>
-          <li><b>Cloth Simulation & GLTF/GLB:</b> Built custom OpenGL/WebGL serializer and cloth editor.</li>
-          <li><b>Custom C++ OpenGL Engine:</b> Hand-crafted engine with OBJ loader and mouse controls.</li>
-        </ul>
-      </div>
-
-      <div class="project-links-row">
-        <a href="https://github.com/mikeAlpha/CustomEngine-using-OpenGL" target="_blank" rel="noopener noreferrer" class="project-link-btn">
-          🐙 C++ OpenGL Engine
-        </a>
-        <a href="https://github.com/mikeAlpha/GarmentCustomiserUnityByCombiningBones" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
-          🦴 Bone Combiner Garment
-        </a>
+      <div class="world-control-group">
+        <button id="btn-toggle-crystal-wire" class="btn-secondary btn-sm" style="width:100%;">
+          ${crystalMat.wireframe ? 'Switch to Metallic PBR' : 'Switch to Wireframe Pass'}
+        </button>
       </div>
     `;
   } else if (world.index === 2) {
     html += `
-      <span class="section-label">🎮 Interactive Gameplay Physics</span>
-      <div class="control-group">
-        <button id="btn-bounce-coin" class="action-btn">Bounce Coin 🟡 (Physics Impulse)</button>
-        <small class="hint">Triggers an elastic physics impulse on the floating coin</small>
-      </div>
-
-      <div class="control-group" style="margin-top: 10px;">
-        <label>MMO & Engine Architecture:</label>
-        <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
-          <li><b>Cloud Ray Marching Shaders:</b> Mobile-optimized volumetric ray marching with Beer-Lambert absorption & dynamic fog.</li>
-          <li><b>The Lost House MMO:</b> Designed scalable client architecture, live event streaming, and WebSocket sync.</li>
-          <li><b>Isometric 2D in 3D:</b> Rendered high-fidelity 2D isometric building sprites inside a 3D Unity environment.</li>
-          <li><b>UniTask Procedural Builder:</b> Zero-GC allocation tilemap building system on a grid.</li>
-        </ul>
-      </div>
-
-      <div class="project-links-row">
-        <a href="https://github.com/mikeAlpha/Interactive-Cloud-System-for-low-poly-games" target="_blank" rel="noopener noreferrer" class="project-link-btn">
-          ☁️ Cloud Ray Marching
-        </a>
-        <a href="https://github.com/mikeAlpha/MapBuilderForTilemap" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
-          🗺️ UniTask Tilemap Builder
-        </a>
+      <div class="world-control-group">
+        <button id="btn-bounce-coin" class="btn-primary btn-sm" style="width:100%;">
+          Bounce Coin (Physics Impulse)
+        </button>
       </div>
     `;
   } else if (world.index === 3) {
     html += `
-      <span class="section-label">⚙️ Matrix & Math Visualizers</span>
-      <div class="control-group">
-        <div class="btn-group">
-          <button class="mode-btn ${gizmoGroup.visible ? 'active' : ''}" id="btn-toggle-gizmo">Coordinate Frame</button>
-          <button class="mode-btn ${wireMesh.material.wireframe ? 'active' : ''}" id="btn-toggle-wire">Wireframe Matrix</button>
-        </div>
-      </div>
-
-      <div class="control-group" style="margin-top: 10px;">
-        <label>3D Math, IK & Teaching:</label>
-        <ul style="font-size: 0.78rem; color: #cbd5e1; padding-left: 18px; line-height: 1.6;">
-          <li><b>Udemy Instructor (1000+ Students):</b> 4.82★ average rating teaching 3D vector math, state machines & pathfinding.</li>
-          <li><b>Custom IK FPS Controller:</b> From scratch with procedural weapon sway, recoil impulse & inverse kinematics.</li>
-          <li><b>Visual Node Behavior Tree:</b> Custom node editor for hierarchical rule-based AI.</li>
-          <li><b>Robert Bosch Internship:</b> OpenCV marker-based AR tracking & Kinect 3D virtual fitting room.</li>
-        </ul>
-      </div>
-
-      <div class="project-links-row">
-        <a href="https://www.udemy.com/course/3d-platformer-game-using-unity" target="_blank" rel="noopener noreferrer" class="project-link-btn">
-          🎓 Udemy 3D Course
-        </a>
-        <a href="https://github.com/mikeAlpha/fps_controller" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
-          🎯 Custom IK Controller
-        </a>
-        <a href="https://github.com/mikeAlpha/BehaviourTree" target="_blank" rel="noopener noreferrer" class="project-link-btn secondary">
-          🌳 Node Behavior Tree
-        </a>
+      <div class="world-control-group" style="display:flex;gap:8px;">
+        <button id="btn-toggle-gizmo" class="btn-secondary btn-sm" style="flex:1;">Toggle Axes</button>
+        <button id="btn-toggle-wire" class="btn-secondary btn-sm" style="flex:1;">Toggle Wireframe</button>
       </div>
     `;
   }
 
-  contentContainer.innerHTML = html;
+  bodyEl.innerHTML = html;
+  if (worldPopupMenu) worldPopupMenu.classList.remove('hidden');
 
-  worldPopupMenu.classList.remove('hidden');
-  worldPopupMenu.classList.add('open');
-
-  bindWorldPopupEventListeners(world.index);
-}
-
-function bindWorldPopupEventListeners(worldIndex) {
-  if (worldIndex === 0) {
-    const tTele = document.querySelector('#toggle-telemetry');
-    if (tTele && telemetryPanel) {
-      tTele.addEventListener('change', (e) => {
-        telemetryPanel.classList.toggle('hidden', !e.target.checked);
-        telemetryPanel.classList.toggle('open', e.target.checked);
-      });
-    }
-
+  if (world.index === 0) {
     const sSlider = document.querySelector('#steering-slider');
     const sVal = document.querySelector('#steering-val');
     if (sSlider) {
       sSlider.addEventListener('input', (e) => {
-        const a = parseFloat(e.target.value);
-        if (sVal) sVal.textContent = `${a > 0 ? '+' : ''}${a}°`;
-        updateSteeringGuidelines(a);
+        const v = parseFloat(e.target.value);
+        if (sVal) sVal.textContent = `${v > 0 ? '+' : ''}${v}Â°`;
+        updateSteeringGuidelines(v);
       });
     }
-    const bRecenter = document.querySelector('#btn-recenter');
-    if (bRecenter) {
-      bRecenter.addEventListener('click', () => {
-        if (sSlider) {
-          sSlider.value = 0;
-          if (sVal) sVal.textContent = '0°';
-          updateSteeringGuidelines(0);
-        }
-      });
-    }
-
     const oSlider = document.querySelector('#obstacle-orbit-slider');
     const oVal = document.querySelector('#obstacle-orbit-val');
-    const dSlider = document.querySelector('#obstacle-dist-slider');
-    const tAuto = document.querySelector('#toggle-autopatrol');
-
     if (oSlider) {
       oSlider.addEventListener('input', (e) => {
         isAutoPatrol = false;
-        if (tAuto) tAuto.checked = false;
-        obstacleAngleRad = THREE.MathUtils.degToRad(parseFloat(e.target.value));
-        if (oVal) oVal.textContent = `${e.target.value}°`;
+        const deg = parseFloat(e.target.value);
+        obstacleAngleRad = THREE.MathUtils.degToRad(deg);
+        if (oVal) oVal.textContent = `${deg}Â°`;
         updateRubberBandSpline();
       });
     }
+    const dSlider = document.querySelector('#obstacle-dist-slider');
     if (dSlider) {
       dSlider.addEventListener('input', (e) => {
         isAutoPatrol = false;
-        if (tAuto) tAuto.checked = false;
         obstacleDistance = parseFloat(e.target.value) / 10;
         updateRubberBandSpline();
       });
     }
-    if (tAuto) {
-      tAuto.addEventListener('change', (e) => isAutoPatrol = e.target.checked);
-    }
-
-    const tBand = document.querySelector('#toggle-rubberband');
-    if (tBand) {
-      tBand.addEventListener('change', (e) => {
-        rubberBandGroup.visible = e.target.checked;
-        obstacleGroup.visible = e.target.checked;
+  } else if (world.index === 1) {
+    const btn = document.querySelector('#btn-toggle-crystal-wire');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        crystalMat.wireframe = !crystalMat.wireframe;
+        btn.textContent = crystalMat.wireframe ? 'Switch to Metallic PBR' : 'Switch to Wireframe Pass';
       });
     }
-
-    const tSlots = document.querySelector('#toggle-slots');
-    if (tSlots) {
-      tSlots.addEventListener('change', (e) => parkingSlotsGroup.visible = e.target.checked);
-    }
-  } else if (worldIndex === 1) {
-    const bPbr = document.querySelector('#btn-mat-pbr');
-    const bCrystal = document.querySelector('#btn-mat-crystal');
-    if (bPbr && bCrystal) {
-      bPbr.addEventListener('click', () => {
-        bPbr.classList.add('active');
-        bCrystal.classList.remove('active');
-        crystalMat.color.setHex(0xf59e0b);
-        crystalMat.wireframe = false;
-      });
-      bCrystal.addEventListener('click', () => {
-        bCrystal.classList.add('active');
-        bPbr.classList.remove('active');
-        crystalMat.color.setHex(0x38bdf8);
-        crystalMat.wireframe = true;
-      });
-    }
-  } else if (worldIndex === 2) {
-    const bCoin = document.querySelector('#btn-bounce-coin');
-    if (bCoin) {
-      bCoin.addEventListener('click', () => {
-        coinBounceTime = 1.0;
-      });
-    }
-  } else if (worldIndex === 3) {
-    const bGizmo = document.querySelector('#btn-toggle-gizmo');
-    const bWire = document.querySelector('#btn-toggle-wire');
-    if (bGizmo) {
-      bGizmo.addEventListener('click', () => {
-        gizmoGroup.visible = !gizmoGroup.visible;
-        bGizmo.classList.toggle('active', gizmoGroup.visible);
-      });
-    }
-    if (bWire) {
-      bWire.addEventListener('click', () => {
-        wireMesh.material.wireframe = !wireMesh.material.wireframe;
-        bWire.classList.toggle('active', wireMesh.material.wireframe);
-      });
-    }
+  } else if (world.index === 2) {
+    const btn = document.querySelector('#btn-bounce-coin');
+    if (btn) btn.addEventListener('click', () => { coinBounceTime = 1.0; });
+  } else if (world.index === 3) {
+    const gBtn = document.querySelector('#btn-toggle-gizmo');
+    const wBtn = document.querySelector('#btn-toggle-wire');
+    if (gBtn) gBtn.addEventListener('click', () => { gizmoGroup.visible = !gizmoGroup.visible; });
+    if (wBtn) wBtn.addEventListener('click', () => { wireMesh.material.wireframe = !wireMesh.material.wireframe; });
   }
 }
 
-// Global Keyboard Navigation (A / D for steering, Escape for back)
-window.addEventListener('keydown', (e) => {
-  // Escape: go back to overview if in a world, or home if in portfolio overview
-  if (e.code === 'Escape') {
-    if (currentPage === 'portfolio') {
-      if (!isOverviewMode) {
-        returnToOverview();
-      } else {
-        switchPage('home');
-      }
-    } else if (currentPage === 'blog') {
-      switchPage('home');
-    }
-    return;
-  }
-  if (!isOverviewMode && currentWorldIndex === 0) {
-    const sSlider = document.querySelector('#steering-slider');
-    const sVal = document.querySelector('#steering-val');
-    if (sSlider && ['ArrowLeft', 'KeyA'].includes(e.code)) {
-      const v = Math.max(-35, parseFloat(sSlider.value) - 3);
-      sSlider.value = v;
-      if (sVal) sVal.textContent = `${v > 0 ? '+' : ''}${v}°`;
-      updateSteeringGuidelines(v);
-    } else if (sSlider && ['ArrowRight', 'KeyD'].includes(e.code)) {
-      const v = Math.min(35, parseFloat(sSlider.value) + 3);
-      sSlider.value = v;
-      if (sVal) sVal.textContent = `${v > 0 ? '+' : ''}${v}°`;
-      updateSteeringGuidelines(v);
-    }
-  }
+// --- 11. GLOBAL EVENT BINDINGS ---
+document.querySelectorAll('[data-nav]').forEach((el) => {
+  el.addEventListener('click', () => switchPage(el.dataset.nav));
 });
 
-// UI Event bindings
-// ── All nav buttons with data-page (home-nav, ph-page-nav, blog pills)
-document.querySelectorAll('[data-page]').forEach((el) => {
-  if (el.tagName === 'BUTTON') {
-    el.addEventListener('click', () => switchPage(el.dataset.page));
-  }
+document.querySelectorAll('#project-filters .filter-pill').forEach((pill) => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('#project-filters .filter-pill').forEach((p) => p.classList.remove('active'));
+    pill.classList.add('active');
+    activeFilter = pill.dataset.filter;
+    renderProjectsGrid();
+  });
 });
 
-// Enter portfolio circle button on home page
-const btnEnterPortfolio = document.querySelector('#btn-enter-portfolio');
-if (btnEnterPortfolio) btnEnterPortfolio.addEventListener('click', () => switchPage('portfolio'));
+const btnBackProjects = document.querySelector('#btn-back-to-projects');
+if (btnBackProjects) btnBackProjects.addEventListener('click', () => switchPage('projects'));
 
-// Back to overview from popup
-const btnBackOverview = document.querySelector('#btn-back-overview');
-if (btnBackOverview) btnBackOverview.addEventListener('click', returnToOverview);
+const btnExit3d = document.querySelector('#btn-exit-3d');
+if (btnExit3d) btnExit3d.addEventListener('click', () => switchPage('project-detail'));
 
 const btnPopupClose = document.querySelector('#btn-popup-close');
-if (btnPopupClose) btnPopupClose.addEventListener('click', returnToOverview);
+if (btnPopupClose && worldPopupMenu) {
+  btnPopupClose.addEventListener('click', () => worldPopupMenu.classList.add('hidden'));
+}
 
-// World prev/next
-const btnWorldPrev = document.querySelector('#btn-world-prev');
-const btnWorldNext = document.querySelector('#btn-world-next');
-if (btnWorldPrev) btnWorldPrev.addEventListener('click', () => diveIntoWorld(currentWorldIndex - 1));
-if (btnWorldNext) btnWorldNext.addEventListener('click', () => diveIntoWorld(currentWorldIndex + 1));
+// Video Modal
+const videoModal = document.querySelector('#video-modal');
+const videoTitleEl = document.querySelector('#video-modal-title');
+const videoSubEl = document.querySelector('#video-modal-subtitle');
+const videoWrapEl = document.querySelector('#video-player-wrap');
 
-// Island footer carousel
-const btnPrevIsland = document.querySelector('#btn-prev-island');
-const btnNextIsland = document.querySelector('#btn-next-island');
-if (btnPrevIsland) btnPrevIsland.addEventListener('click', () => diveIntoWorld(currentWorldIndex - 1));
-if (btnNextIsland) btnNextIsland.addEventListener('click', () => diveIntoWorld(currentWorldIndex + 1));
+function openVideoModal(project) {
+  if (!videoModal || !videoWrapEl) return;
+  if (videoTitleEl) videoTitleEl.textContent = project.title;
+  if (videoSubEl) videoSubEl.textContent = project.subtitle;
 
-document.querySelectorAll('.nav-tab').forEach((tab) => {
-  tab.addEventListener('click', () => diveIntoWorld(parseInt(tab.dataset.index)));
-});
-
-document.querySelectorAll('.island-pill').forEach((pill) => {
-  pill.addEventListener('click', () => diveIntoWorld(parseInt(pill.dataset.index)));
-});
-
-// Wheel scroll — portfolio only
-window.addEventListener('wheel', (e) => {
-  if (currentPage !== 'portfolio') return;
-  if (document.querySelector('#experience-drawer').classList.contains('open')) return;
-  const now = performance.now();
-  if (Math.abs(e.deltaY) > 25 && now - lastScrollTime > 650) {
-    lastScrollTime = now;
-    diveIntoWorld(e.deltaY > 0 ? currentWorldIndex + 1 : currentWorldIndex - 1);
+  if (project.videoUrl) {
+    const isEmbed = project.videoUrl.includes('youtube.com') || project.videoUrl.includes('youtu.be') || project.videoUrl.includes('vimeo.com');
+    videoWrapEl.innerHTML = isEmbed
+      ? `<iframe src="${project.videoUrl}" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+      : `<video src="${project.videoUrl}" controls autoplay playsinline></video>`;
+  } else {
+    videoWrapEl.innerHTML = `
+      <div class="video-placeholder">
+        <div class="video-play-badge">&#9654;</div>
+        <h4>${project.title} &mdash; Video Preview</h4>
+        <p>No video preview is available yet.</p>
+      </div>`;
   }
+
+  videoModal.classList.remove('hidden');
+}
+
+function closeVideoModal() {
+  if (!videoModal) return;
+  videoModal.classList.add('hidden');
+  if (videoWrapEl) videoWrapEl.innerHTML = '';
+}
+
+document.querySelector('#btn-close-video')?.addEventListener('click', closeVideoModal);
+videoModal?.addEventListener('click', (e) => {
+  if (e.target === videoModal) closeVideoModal();
+});
+
+// Resume Modal
+const resumeModal = document.querySelector('#resume-modal');
+const openResume = () => resumeModal?.classList.remove('hidden');
+const closeResume = () => resumeModal?.classList.add('hidden');
+
+document.querySelector('#btn-open-resume')?.addEventListener('click', openResume);
+document.querySelector('#btn-about-resume')?.addEventListener('click', openResume);
+document.querySelector('#btn-close-resume')?.addEventListener('click', closeResume);
+document.querySelector('#btn-print-resume')?.addEventListener('click', () => window.print());
+resumeModal?.addEventListener('click', (e) => {
+  if (e.target === resumeModal) closeResume();
+});
+
+// Subtle camera hover parallax on Homepage
+window.addEventListener('pointermove', (e) => {
+  if (currentView !== 'home') return;
+  homeHoverX = (e.clientX / window.innerWidth) * 2 - 1;
+  homeHoverY = (e.clientY / window.innerHeight) * 2 - 1;
 }, { passive: true });
 
-// Raycasting — portfolio only
+// Raycasting on main 3D canvas (3D World only)
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 
 window.addEventListener('pointerdown', (e) => {
-  if (currentPage !== 'portfolio') return;
-  if (e.target.tagName !== 'CANVAS') return;
+  if (e.target !== canvas) return;
+  if (currentView !== '3d-world') return;
   mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
@@ -1355,211 +1880,40 @@ window.addEventListener('pointerdown', (e) => {
   }
 });
 
-// Throttled hover cursor
-let lastPointerMoveTime = 0;
-window.addEventListener('pointermove', (e) => {
-  if (currentPage !== 'portfolio' || e.target.tagName !== 'CANVAS') {
-    document.body.style.cursor = 'default';
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    if (videoModal && !videoModal.classList.contains('hidden')) {
+      closeVideoModal();
+    } else if (resumeModal && !resumeModal.classList.contains('hidden')) {
+      closeResume();
+    } else if (currentView === '3d-world') {
+      switchPage('project-detail');
+    }
     return;
   }
-  const now = performance.now();
-  if (now - lastPointerMoveTime < 32) return;
-  lastPointerMoveTime = now;
-  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-  raycaster.setFromCamera(mouse, camera);
-  const intersects = raycaster.intersectObjects(clickableIslands, false);
-  document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'default';
-}, { passive: true });
-
-// --- 7. DETAILED CASE STUDY DRAWER ---
-const caseStudyData = [
-  {
-    title: 'Valeo ADAS Obstacle Detection & Elastic Rubber-Band Splines',
-    domain: 'Automotive OpenGL ES / C++ / Embedded GPU',
-    metrics: [
-      { num: '60 FPS', label: 'Embedded Automotive SoC' },
-      { num: '< 16ms', label: 'Deterministic Latency' },
-      { num: 'ASIL-B', label: 'ISO 26262 Safety Level' },
-      { num: '360°', label: 'Proximity Safety Envelope' }
-    ],
-    links: [
-      { icon: '💼', label: 'LinkedIn Profile', url: 'https://www.linkedin.com/in/arkadeb/' },
-      { icon: '🐙', label: 'GitHub: mikeAlpha', url: 'https://github.com/mikeAlpha' }
-    ],
-    blocks: [
-      {
-        h: '🫧 Elastic Rubber-Band Obstacle Envelope',
-        p: 'Architected an interactive 360° proximity safety envelope that wraps around the vehicle perimeter like an elastic membrane. As obstacles (pedestrians, barriers, vehicles) approach, the spline dynamically indents and squishes inward toward the chassis with radial Gaussian falloff, color-shifting from Safe Cyan to Hazard Crimson Red in real time.',
-        tags: ['Elastic Splines', 'Proximity Deform', 'Superellipse Math', 'OpenGL ES', 'Vertex Shaders', 'ASIL-B']
-      },
-      {
-        h: '📐 Dynamic Steering Guidelines (Bicycle Model)',
-        p: 'Calculated real-time steering curvature arcs using the Kinematic Bicycle Model. Integrated steering wheel angle (SAS) from the CAN bus to render dynamic cubic Bézier ribbon meshes with distance markers (Green, Yellow, Red) under strict ISO 26262 ASIL-B compliance.',
-        tags: ['OpenGL ES', 'Bicycle Kinematics', 'Bézier Splines', 'CAN Bus', 'GLSL']
-      },
-      {
-        h: '🅿️ Parking Slot Detection & Surround View (AVM)',
-        p: 'Generated bird’s-eye Around View Monitoring (AVM) using Inverse Perspective Mapping (IPM) to calibrate 4 wide fisheye cameras into a unified ground-plane texture with dynamic slot demarcations.',
-        tags: ['Inverse Perspective Mapping', 'AVM', 'Fisheye Distortion Correction', 'Edge Detection']
-      }
-    ]
-  },
-  {
-    title: 'Shaders, WebGL & Custom C++ Graphics Engine',
-    domain: 'GLSL / WebGL / C++ OpenGL / Cloth Sim',
-    metrics: [
-      { num: 'Target US', label: 'Virtual Showroom Clients' },
-      { num: 'Zero Tearing', label: 'Point Cache Garment Shaders' },
-      { num: 'Custom Engine', label: 'C++ OpenGL from Scratch' },
-      { num: 'Binary GLTF', label: 'High-Perf 3D Serializer' }
-    ],
-    links: [
-      { icon: '🐙', label: 'GitHub: CustomEngine-using-OpenGL', url: 'https://github.com/mikeAlpha/CustomEngine-using-OpenGL' },
-      { icon: '🦴', label: 'GitHub: Bone Combiner Garment Tool', url: 'https://github.com/mikeAlpha/GarmentCustomiserUnityByCombiningBones' }
-    ],
-    blocks: [
-      {
-        h: '✨ Point Cache Garment Shaders (Z-Tearing Elimination)',
-        p: 'At Bigthinx, authored custom shaders for point-cache animated garments to properly synchronize vertex positions with human avatar skeletal motion, completely eliminating z-fighting and tearing artifacts during complex body movements in HDR WebGL environments.',
-        tags: ['Point Cache Shaders', 'GLSL', 'Z-Fighting Prevention', 'WebGL', 'HDR Environments']
-      },
-      {
-        h: '👗 Cloth Simulation & Custom OpenGL/WebGL Editor',
-        p: 'Architected a custom editor tool leveraging OpenGL/WebGL for GLTF/GLB model serialization with real-time cloth simulation, enabling automated AI-driven garment sizing and shrinkage visualization for Target (US), Infosys, and Accenture.',
-        tags: ['Cloth Simulation', 'GLTF/GLB Serialization', 'OpenGL/WebGL Tooling', 'Tech Lead']
-      },
-      {
-        h: '⚡ Custom C++ OpenGL Rendering Engine from Scratch',
-        p: 'Engineered a standalone 3D rendering engine in C++ and OpenGL featuring an OBJ mesh loader, smooth mouse orbit camera, shader compilation pipelines, and efficient Vertex Array Object (VAO/VBO) buffer management.',
-        tags: ['C++ Modern Engine', 'OpenGL 3.3+', 'OBJ Loader Parser', 'GLSL Shader Pipeline']
-      }
-    ]
-  },
-  {
-    title: 'MMO Engine Architecture & Volumetric Ray Marching',
-    domain: 'Unity URP / Ray Marching / Memory Systems',
-    metrics: [
-      { num: '0 GC Alloc', label: 'Hot Update Loops' },
-      { num: 'Mobile GPU', label: 'Optimized Cloud Ray Marching' },
-      { num: 'UniTask', label: 'Async Procedural Generation' },
-      { num: 'MMO Scale', label: 'Real-Time WebSocket Sync' }
-    ],
-    links: [
-      { icon: '☁️', label: 'GitHub: Interactive Cloud Ray Marching', url: 'https://github.com/mikeAlpha/Interactive-Cloud-System-for-low-poly-games' },
-      { icon: '🗺️', label: 'GitHub: UniTask MapBuilder', url: 'https://github.com/mikeAlpha/MapBuilderForTilemap' }
-    ],
-    blocks: [
-      {
-        h: '☁️ Mobile-Optimized Cloud Ray Marching & Volumetric Fog',
-        p: 'Implemented custom volumetric ray-marching shaders optimized for mobile GPUs, featuring Beer-Lambert optical depth absorption, dynamic volumetric fog layers, and screen-space dissolve transitions.',
-        tags: ['Ray Marching', 'Volumetric Clouds', 'Beer-Lambert Absorption', 'HLSL', 'Shader Graph']
-      },
-      {
-        h: '🏰 Hybrid 2D Isometric Sprites in 3D Environments',
-        p: 'Architected a rendering pipeline displaying high-resolution isometric 2D building sprites correctly sorted with depth buffers within a 3D Unity environment for "The Lost House" MMO.',
-        tags: ['Isometric Sorting', 'Hybrid 2D/3D', 'Sprite Shaders', 'Unity URP']
-      },
-      {
-        h: '🗺️ Zero-GC Procedural Tilemap Map Builder',
-        p: 'Engineered a custom Unity Tilemap building system with drag-and-drop placement on a grid. Utilized UniTask and pre-allocated memory buffers to achieve 0 GC allocations during map streaming and live zooming.',
-        tags: ['UniTask', 'Zero GC Allocation', 'Tilemap Systems', 'Memory Architecture', 'C#']
-      }
-    ]
-  },
-  {
-    title: '3D Math, Inverse Kinematics & Graphics Systems',
-    domain: 'Linear Algebra / Inverse Kinematics / AI Trees',
-    metrics: [
-      { num: '1000+ Students', label: 'Udemy Instructor (4.82★)' },
-      { num: 'Analytical IK', label: 'Procedural Animation Solver' },
-      { num: 'Robert Bosch', label: 'C++ Computer Vision Internship' },
-      { num: 'Node Editor', label: 'Hierarchical Behavior Trees' }
-    ],
-    links: [
-      { icon: '🎓', label: 'Udemy Course: 3D Platformer & Math', url: 'https://www.udemy.com/course/3d-platformer-game-using-unity' },
-      { icon: '🎯', label: 'GitHub: Custom IK FPS Controller', url: 'https://github.com/mikeAlpha/fps_controller' },
-      { icon: '🌳', label: 'GitHub: Visual Node Behavior Tree', url: 'https://github.com/mikeAlpha/BehaviourTree' }
-    ],
-    blocks: [
-      {
-        h: '🎓 Top-Rated Udemy Instructor (3D Game Math & Systems)',
-        p: 'Created acclaimed game development courses on Udemy with 1000+ students and a 4.82★ rating, teaching 3D vector math, transformation matrices, state machines, A* pathfinding, and machine learning agents.',
-        tags: ['Udemy Instructor', '3D Vector Math', 'State Machines', 'A* Pathfinding', 'Game Architecture']
-      },
-      {
-        h: '🎯 Custom Inverse Kinematics (IK) FPS Controller',
-        p: 'Engineered an FPS character controller from scratch in C# featuring custom two-bone and three-bone analytical IK solvers, procedural weapon sway, recoil impulses, and inventory management.',
-        tags: ['Inverse Kinematics (IK)', 'Procedural Animation', 'Trigonometric Solvers', 'Weapon Sway']
-      },
-      {
-        h: '🌳 Visual Node-Editor Behavior Tree',
-        p: 'Built a standalone visual node editor and runtime execution tree for hierarchical, rule-based AI decision making with low evaluation overhead.',
-        tags: ['Behavior Trees', 'Visual Node Editor', 'Rule-Based AI', 'Hierarchical State']
-      },
-      {
-        h: '🔬 Robert Bosch Internship: AR & Kinect Fitting Room',
-        p: 'During his foundational C++ internship at Robert Bosch, developed marker-based AR for real estate 3D visualization using OpenCV, and built a real-time virtual fitting room using Xbox Kinect for body skeleton tracking.',
-        tags: ['Robert Bosch', 'OpenCV Marker Tracking', 'Xbox Kinect', 'Computer Vision', 'C++']
-      }
-    ]
+  if (currentView === '3d-world' && currentWorldIndex === 0) {
+    const sSlider = document.querySelector('#steering-slider');
+    const sVal = document.querySelector('#steering-val');
+    if (sSlider && ['ArrowLeft', 'KeyA'].includes(e.code)) {
+      const v = Math.max(-35, parseFloat(sSlider.value) - 3);
+      sSlider.value = v;
+      if (sVal) sVal.textContent = `${v > 0 ? '+' : ''}${v}Â°`;
+      updateSteeringGuidelines(v);
+    } else if (sSlider && ['ArrowRight', 'KeyD'].includes(e.code)) {
+      const v = Math.min(35, parseFloat(sSlider.value) + 3);
+      sSlider.value = v;
+      if (sVal) sVal.textContent = `${v > 0 ? '+' : ''}${v}Â°`;
+      updateSteeringGuidelines(v);
+    }
   }
-];
+});
 
-function openCaseStudy(index) {
-  const d = caseStudyData[index] || caseStudyData[0];
-  const drawerBody = document.querySelector('#drawer-body');
-  if (!drawerBody) return;
-
-  drawerBody.innerHTML = `
-    <div class="case-study">
-      <h2>${d.title}</h2>
-      <span class="domain-tag">${d.domain}</span>
-      <div class="metrics-box">
-        ${d.metrics.map(m => `
-          <div class="metric-card">
-            <span class="num">${m.num}</span>
-            <span class="label">${m.label}</span>
-          </div>
-        `).join('')}
-      </div>
-      ${d.links && d.links.length > 0 ? `
-        <div class="project-links-row" style="margin-bottom: 22px;">
-          ${d.links.map(l => `
-            <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="project-link-btn">
-              ${l.icon || '🔗'} ${l.label}
-            </a>
-          `).join('')}
-        </div>
-      ` : ''}
-      ${d.blocks.map(b => `
-        <div class="feature-block">
-          <h4>${b.h}</h4>
-          <p>${b.p}</p>
-          <div class="tech-tags">
-            ${b.tags.map(t => `<span class="tech-tag">${t}</span>`).join('')}
-          </div>
-        </div>
-      `).join('')}
-    </div>
-  `;
-
-  document.querySelector('#experience-drawer').classList.add('open');
-}
-
-const btnWorldCaseStudy = document.querySelector('#btn-world-case-study');
-if (btnWorldCaseStudy) btnWorldCaseStudy.addEventListener('click', () => openCaseStudy(currentWorldIndex));
-
-const drawerClose = document.querySelector('#drawer-close');
-const drawerBackdrop = document.querySelector('#drawer-backdrop');
-if (drawerClose) drawerClose.addEventListener('click', () => document.querySelector('#experience-drawer').classList.remove('open'));
-if (drawerBackdrop) drawerBackdrop.addEventListener('click', () => document.querySelector('#experience-drawer').classList.remove('open'));
-
-// --- 8. RESIZE HANDLER ---
+// --- 12. RESIZE HANDLER ---
 window.addEventListener('resize', () => {
   const a = window.innerWidth / window.innerHeight;
-  camera.left = -currentFrustum * a / 2;
-  camera.right = currentFrustum * a / 2;
+  camera.left = (-currentFrustum * a) / 2;
+  camera.right = (currentFrustum * a) / 2;
   camera.top = currentFrustum / 2;
   camera.bottom = -currentFrustum / 2;
   camera.updateProjectionMatrix();
@@ -1568,7 +1922,7 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 });
 
-// --- 9. HIGH-PERFORMANCE ANIMATION LOOP ---
+// --- 13. HIGH-PERFORMANCE ANIMATION LOOP ---
 const clock = new THREE.Clock();
 let frameCount = 0;
 let lastFpsTime = 0;
@@ -1584,98 +1938,114 @@ function animate() {
   const delta = clock.getDelta();
   const time = clock.getElapsedTime();
 
-  // Smooth Frustum Zoom Lerp (Dynamic Zoom in / out)
-  if (Math.abs(currentFrustum - targetFrustum) > 0.05) {
-    currentFrustum = THREE.MathUtils.lerp(currentFrustum, targetFrustum, delta * 4.0);
-    const a = window.innerWidth / window.innerHeight;
-    camera.left = -currentFrustum * a / 2;
-    camera.right = currentFrustum * a / 2;
-    camera.top = currentFrustum / 2;
-    camera.bottom = -currentFrustum / 2;
-    camera.updateProjectionMatrix();
-  }
+  // Render main 3D scene when visible (Home or 3D World)
+  renderProjectThumbnails(time);
 
-  // Camera glide
-  if (isTransitioning) {
-    camera.position.lerp(targetCamPos, delta * 3.8);
-    controls.target.lerp(targetLookAt, delta * 3.8);
-
-    if (camera.position.distanceTo(targetCamPos) < 0.05 && controls.target.distanceTo(targetLookAt) < 0.05) {
-      isTransitioning = false;
+  if (currentView === 'home' || currentView === '3d-world') {
+    if (Math.abs(currentFrustum - targetFrustum) > 0.05) {
+      currentFrustum = THREE.MathUtils.lerp(currentFrustum, targetFrustum, delta * 4.0);
+      const a = window.innerWidth / window.innerHeight;
+      camera.left = (-currentFrustum * a) / 2;
+      camera.right = (currentFrustum * a) / 2;
+      camera.top = currentFrustum / 2;
+      camera.bottom = -currentFrustum / 2;
+      camera.updateProjectionMatrix();
     }
-  }
 
-  // Idle floating island bobbing
-  worlds.forEach((w) => {
-    w.group.position.y = w.basePosY + Math.sin(time * 1.2 + w.bobPhase) * 0.12;
-  });
+    if (isTransitioning) {
+      camera.position.lerp(targetCamPos, delta * 3.8);
+      controls.target.lerp(targetLookAt, delta * 3.8);
+      if (camera.position.distanceTo(targetCamPos) < 0.05 && controls.target.distanceTo(targetLookAt) < 0.05) {
+        isTransitioning = false;
+      }
+    } else if (currentView === 'home') {
+      // Gentle hover-driven camera parallax (no zoom or orbit)
+      const px = homeBaseCamPos.x + homeHoverX * 1.1;
+      const py = homeBaseCamPos.y - homeHoverY * 0.65;
+      const pz = homeBaseCamPos.z - homeHoverX * 0.85;
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, px, delta * 2.8);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, py, delta * 2.8);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, pz, delta * 2.8);
+      camera.lookAt(targetLookAt);
+    }
 
-  // Beacons animation (rotating diamonds and pulsating rings)
-  if (isOverviewMode) {
-    islandBeacons.forEach((b, i) => {
-      b.diamond.rotation.y += delta * 1.2;
-      b.diamond.position.y = Math.sin(time * 2.0 + i) * 0.15;
-      const s = 1.0 + Math.sin(time * 3.0 + i) * 0.12;
-      b.ring.scale.set(s, s, s);
+    worlds.forEach((w) => {
+      w.group.position.y = w.basePosY + Math.sin(time * 1.2 + w.bobPhase) * 0.12;
     });
-  }
 
-  // Clouds drift
-  cloudsGroup.children.forEach((c, idx) => {
-    c.position.x += delta * (0.2 + idx * 0.05);
-    if (c.position.x > 35) c.position.x = -35;
-  });
-
-  // World 0: Auto-Patrol Obstacle (Only updates calculations when needed)
-  if (!isOverviewMode && currentWorldIndex === 0 && isAutoPatrol) {
-    obstacleAngleRad += delta * 0.65;
-    obstacleDistance = 1.6 + Math.sin(time * 1.4) * 0.45;
-
-    const oSlider = document.querySelector('#obstacle-orbit-slider');
-    const oVal = document.querySelector('#obstacle-orbit-val');
-    const dSlider = document.querySelector('#obstacle-dist-slider');
-
-    if (oSlider) {
-      const deg = Math.round(THREE.MathUtils.radToDeg(obstacleAngleRad) % 360);
-      oSlider.value = deg;
-      if (oVal) oVal.textContent = `${deg}°`;
-    }
-    if (dSlider) {
-      dSlider.value = Math.round(obstacleDistance * 10);
+    if (isOverviewMode) {
+      islandBeacons.forEach((b, i) => {
+        b.diamond.rotation.y += delta * 1.2;
+        b.diamond.position.y = Math.sin(time * 2.0 + i) * 0.15;
+        const s = 1.0 + Math.sin(time * 3.0 + i) * 0.12;
+        b.ring.scale.set(s, s, s);
+      });
     }
 
-    updateRubberBandSpline();
-  }
+    cloudsGroup.children.forEach((c, idx) => {
+      c.position.x += delta * (0.2 + idx * 0.05);
+      if (c.position.x > 35) c.position.x = -35;
+    });
 
-  // World 1: Rotate crystal
-  crystal.rotation.y += delta * 0.8;
-  crystal.rotation.x = Math.sin(time * 1.5) * 0.2;
+    if (!isOverviewMode && currentWorldIndex === 0 && isAutoPatrol) {
+      obstacleAngleRad += delta * 0.65;
+      obstacleDistance = 1.6 + Math.sin(time * 1.4) * 0.45;
+      const oSlider = document.querySelector('#obstacle-orbit-slider');
+      const oVal = document.querySelector('#obstacle-orbit-val');
+      const dSlider = document.querySelector('#obstacle-dist-slider');
+      if (oSlider) {
+        const deg = Math.round(THREE.MathUtils.radToDeg(obstacleAngleRad) % 360);
+        oSlider.value = deg;
+        if (oVal) oVal.textContent = `${deg}Â°`;
+      }
+      if (dSlider) dSlider.value = Math.round(obstacleDistance * 10);
+      updateRubberBandSpline();
+    }
 
-  // World 2: Unity coin bounce physics
-  if (coinBounceTime > 0) {
-    coinBounceTime = Math.max(0, coinBounceTime - delta * 1.5);
-    coinMesh.position.y = 1.4 + Math.sin(coinBounceTime * Math.PI) * 1.2;
-  }
-  coinMesh.rotation.y += delta * 1.5;
+    crystal.rotation.y += delta * 0.8;
+    crystal.rotation.x = Math.sin(time * 1.5) * 0.2;
 
-  // World 3: Rotate wireframe
-  wireMesh.rotation.x += delta * 0.5;
-  wireMesh.rotation.y += delta * 0.7;
+    if (coinBounceTime > 0) {
+      coinBounceTime = Math.max(0, coinBounceTime - delta * 1.5);
+      coinMesh.position.y = 1.4 + Math.sin(coinBounceTime * Math.PI) * 1.2;
+    }
+    coinMesh.rotation.y += delta * 1.5;
 
-  controls.update();
-  renderer.render(scene, camera);
+    wireMesh.rotation.x += delta * 0.5;
+    wireMesh.rotation.y += delta * 0.7;
 
-  // Performance telemetry
-  frameCount++;
-  if (time - lastFpsTime >= 0.5) {
-    if (fpsEl) fpsEl.textContent = `${Math.round(frameCount / (time - lastFpsTime))} FPS`;
-    if (dcEl) dcEl.textContent = renderer.info.render.calls;
-    if (triEl) triEl.textContent = renderer.info.render.triangles.toLocaleString();
-    frameCount = 0;
-    lastFpsTime = time;
+    if (currentView === '3d-world') {
+      controls.update();
+    }
+    renderer.render(scene, camera);
+
+    frameCount++;
+    if (time - lastFpsTime >= 0.5) {
+      if (fpsEl) fpsEl.textContent = `${Math.round(frameCount / (time - lastFpsTime))} FPS`;
+      if (dcEl) dcEl.textContent = renderer.info.render.calls;
+      if (triEl) triEl.textContent = renderer.info.render.triangles.toLocaleString();
+      frameCount = 0;
+      lastFpsTime = time;
+    }
   }
 }
 
-// Start on Home Page (Upper panel navigation, hero tag, CTA to 3D portfolio)
+// Render 3D project thumbnails when on Projects or Project Detail view
+function renderProjectThumbnails(time) {
+  if (currentView !== 'projects' && currentView !== 'project-detail') return;
+  const canvases = document.querySelectorAll('.thumb-3d-canvas');
+  canvases.forEach((c, idx) => {
+    const entry = thumbScenes[c.dataset.scene];
+    if (!entry) return;
+    entry.pivot.rotation.y = time * 0.45 + idx * 0.7;
+    thumbRenderer.render(entry.scene, thumbCamera);
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(thumbRenderer.domElement, 0, 0, c.width, c.height);
+    }
+  });
+}
+
+// Start on Homepage
 switchPage('home');
 animate();
